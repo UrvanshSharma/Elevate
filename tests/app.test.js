@@ -3,13 +3,13 @@
  * Runs natively with Node.js built-in test runner (node --test).
  */
 process.env.NODE_ENV = 'test';
-const { describe, it } = require("node:test");
+const { before, after, describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const Utils = require("../js/utils.js");
-const Data = require("../js/data.js");
+const Utils = require("../client/js/utils.js");
+const Data = require("../client/js/data.js");
 
 describe("ElevateUtils Unit Tests", () => {
   describe("escapeHtml()", () => {
@@ -125,20 +125,16 @@ describe("ElevateData Schema & Seed Integrity", () => {
 
   it("should provide full SEED_DATA with required sections", () => {
     const seed = Data.SEED_DATA;
-    assert.ok(seed.overview && seed.overview.title);
-    assert.ok(Array.isArray(seed.overview.problemPoints));
     assert.ok(Array.isArray(seed.resumes));
     assert.ok(Array.isArray(seed.certificates));
     assert.ok(Array.isArray(seed.projects));
     assert.ok(Array.isArray(seed.companies));
-    assert.ok(Array.isArray(seed.interviewExperiences));
-    assert.ok(Array.isArray(seed.resources));
     assert.ok(seed.defaultStudent && seed.defaultStudent.name);
   });
 });
 
 describe("HTML Contract & DOM Element IDs", () => {
-  const htmlPath = path.resolve(__dirname, "../index.html");
+  const htmlPath = path.resolve(__dirname, "../client/index.html");
   const htmlContent = fs.readFileSync(htmlPath, "utf-8");
 
   const requiredElementIds = [
@@ -157,10 +153,8 @@ describe("HTML Contract & DOM Element IDs", () => {
     "logout-btn",
     "open-auth-alt",
     "main-content",
-    "overview",
-    "project-title",
-    "project-description",
-    "problem-points",
+    "hero-btn-launch",
+    "hero-btn-demo",
     "profile",
     "student-name",
     "student-meta",
@@ -178,8 +172,8 @@ describe("HTML Contract & DOM Element IDs", () => {
     "project-grid",
     "interviews",
     "interview-list",
-    "resources",
-    "resource-list",
+    "workspace-router",
+    "dashboard-nav",
     "placements",
     "company-search",
     "company-list",
@@ -230,10 +224,19 @@ describe("HTML Contract & DOM Element IDs", () => {
   });
 
   it("should verify CSS file exists at css/styles.css", () => {
-    const cssPath = path.resolve(__dirname, "../css/styles.css");
+    const cssPath = path.resolve(__dirname, "../client/css/styles.css");
     assert.ok(fs.existsSync(cssPath), "css/styles.css must exist");
   });
 });
+
+const app = require("../server.js");
+let server, base;
+before(async () => {
+  server = app.listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  base = "http://127.0.0.1:" + server.address().port;
+});
+after(() => new Promise(resolve => server.close(resolve)));
 
 describe("Node.js & Express.js Server Integrity", () => {
   const serverPath = path.resolve(__dirname, "../server.js");
@@ -242,172 +245,89 @@ describe("Node.js & Express.js Server Integrity", () => {
   });
 
   it("should export a valid Express application instance", () => {
-    const app = require("../server.js");
     assert.equal(typeof app, "function", "Express app should be an exported function");
     assert.ok(app.get, "Express app should have routing methods");
   });
 
   it("should respond with 200 OK on /api/health", async () => {
-    const app = require("../server.js");
-    const http = require("http");
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/health`);
-      assert.equal(res.status, 200);
-      const data = await res.json();
-      assert.equal(data.status, "ok");
-      assert.ok(data.message);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/health`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, "ok");
+    assert.ok(data.message);
   });
 
   it("should return 400 when /api/resume/parse is called without a file", async () => {
-    const app = require("../server.js");
-    const http = require("http");
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/resume/parse`, {
-        method: "POST"
-      });
-      assert.equal(res.status, 400);
-      const data = await res.json();
-      assert.ok(data.error);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/resume/parse`, {
+      method: "POST"
+    });
+    assert.equal(res.status, 400);
+    const data = await res.json();
+    assert.ok(data.error);
   });
 
   it("should parse an uploaded resume text file and extract skills", async () => {
-    const app = require("../server.js");
-    const http = require("http");
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
+    const formData = new FormData();
+    const resumeBlob = new Blob([
+      "Aarav Sharma - SDE Resume\nSkills: JavaScript, React, Node.js, Express, MongoDB, Git\nProjects: Elevate Placement Portal - built with JavaScript and Node.js"
+    ], { type: "text/plain" });
+    formData.append("resume", resumeBlob, "test_resume.txt");
 
-    try {
-      const formData = new FormData();
-      const resumeBlob = new Blob([
-        "Aarav Sharma - SDE Resume\nSkills: JavaScript, React, Node.js, Express, MongoDB, Git\nProjects: Elevate Placement Portal - built with JavaScript and Node.js"
-      ], { type: "text/plain" });
-      formData.append("resume", resumeBlob, "test_resume.txt");
-
-      const res = await fetch(`http://127.0.0.1:${port}/api/resume/parse`, {
-        method: "POST",
-        body: formData
-      });
-      assert.equal(res.status, 200);
-      const data = await res.json();
-      assert.equal(data.status, "ok");
-      assert.ok(Array.isArray(data.skills));
-      assert.ok(data.skills.includes("JavaScript"));
-      assert.ok(data.skills.includes("Node.js"));
-      assert.ok(Array.isArray(data.projects));
-      assert.ok(Array.isArray(data.certifications));
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/resume/parse`, {
+      method: "POST",
+      headers: { "x-gemini-key": "none" },
+      body: formData
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, "ok");
+    assert.ok(Array.isArray(data.skills));
+    assert.ok(data.skills.includes("JavaScript"));
+    assert.ok(data.skills.includes("Node.js"));
+    assert.ok(Array.isArray(data.projects));
+    assert.ok(Array.isArray(data.certifications));
   });
 
-  it("should reparse active resume from uploads directory via /api/resume/reparse", async () => {
-    const app = require("../server.js");
-    const http = require("http");
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/resume/reparse`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: "Urvansh.pdf" })
-      });
-      assert.equal(res.status, 200);
-      const data = await res.json();
-      assert.equal(data.status, "ok");
-      assert.ok(Array.isArray(data.skills));
-      assert.ok(Array.isArray(data.projects));
-      assert.ok(data.projects.length >= 1);
-      assert.ok(data.certifications.length >= 4);
-      const certTitles = data.certifications.map(c => c.title.toLowerCase());
-      assert.ok(certTitles.some(t => t.includes("azure data")));
-      assert.ok(certTitles.some(t => t.includes("azure ai")));
-      assert.ok(certTitles.some(t => t.includes("deloitte")));
-      assert.ok(certTitles.some(t => t.includes("neural networks")));
-      assert.ok(!certTitles.some(t => t.includes("aws certified cloud practitioner")));
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
+  it("requires sign-in to download or re-analyze a stored resume", async () => {
+    for (const [url, method] of [["/api/resume/reparse", "POST"], ["/api/resume/download", "GET"]]) {
+      const res = await fetch(base + url, { method });
+      assert.equal(res.status, 401);
     }
-  });
-
-  it("should allow downloading resume via /api/resume/download", async () => {
-    const app = require("../server.js");
-    const http = require("http");
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/resume/download?filename=Urvansh.pdf`);
-      assert.equal(res.status, 200);
-      assert.ok(res.headers.get("content-disposition"));
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(base + "/uploads/example.pdf");
+    assert.equal(res.status, 404);
   });
 
   it("should return offline static mock drives (2-3 companies) when no Gemini API key is provided", async () => {
-    const app = require("../server.js");
-    const http = require("http");
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/drives/live`);
-      assert.equal(res.status, 200);
-      const data = await res.json();
-      assert.equal(data.status, "ok");
-      assert.ok(Array.isArray(data.drives));
-      assert.ok(data.drives.length >= 2 && data.drives.length <= 3);
-      assert.equal(data.source, "offline");
-      assert.ok(data.drives[0].companyName);
-      assert.ok(data.drives[0].role);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/drives/live`, { headers: { "x-gemini-key": "none" } });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, "ok");
+    assert.ok(Array.isArray(data.drives));
+    assert.ok(data.drives.length >= 2 && data.drives.length <= 3);
+    assert.equal(data.source, "offline");
+    assert.ok(data.drives[0].companyName);
+    assert.ok(data.drives[0].role);
   });
 
   it("should report hasGeminiKey on /api/health when environment variable is present", async () => {
-    const app = require("../server.js");
-    const http = require("http");
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/health`);
-      assert.equal(res.status, 200);
-      const data = await res.json();
-      assert.equal(data.status, "ok");
-      assert.equal(typeof data.hasGeminiKey, "boolean");
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/health`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, "ok");
+    assert.equal(typeof data.hasGeminiKey, "boolean");
   });
 });
 
 describe("MongoDB Database, Models & Password Security", () => {
-  const { User, Resume } = require("../models");
-  const bcrypt = require("bcryptjs");
+  const { User, Resume } = require("../server/models");
 
-  it("should securely hash user passwords using bcryptjs on save", async () => {
+  it("assigns public registrations the student role and keeps a zero CGPA", () => {
+    const student = User.fromRegistration({ name: "Student", role: "recruiter", cgpa: 0 });
+    assert.equal(student.role, "student");
+    assert.equal(student.cgpa, 0);
+  });
+
+  it("should securely hash user passwords using bcryptjs on save", async t => {
     const rawPassword = "TestPassword@2026";
     const testUser = new User({
       name: "Simulated Student",
@@ -419,9 +339,8 @@ describe("MongoDB Database, Models & Password Security", () => {
     // Verify raw password is present before save hook
     assert.equal(testUser.password, rawPassword);
 
-    // Simulate pre-save hook manually if database is offline or test is standalone
-    const salt = await bcrypt.genSalt(10);
-    testUser.password = await bcrypt.hash(testUser.password, salt);
+    t.mock.method(User.collection, "insertOne", async () => ({ acknowledged: true, insertedId: testUser._id }));
+    await testUser.save();
 
     // Password must now be a bcrypt hash (starts with $2a$ or $2b$)
     assert.notEqual(testUser.password, rawPassword);
@@ -440,6 +359,7 @@ describe("MongoDB Database, Models & Password Security", () => {
       name: "Priya Sharma",
       email: "priya@elevate.edu",
       password: "$2a$10$encryptedPasswordHashHere",
+      geminiApiKey: "test-only-key",
       role: "student",
       cgpa: 9.1
     });
@@ -448,6 +368,8 @@ describe("MongoDB Database, Models & Password Security", () => {
     assert.equal(safeObj.name, "Priya Sharma");
     assert.equal(safeObj.email, "priya@elevate.edu");
     assert.equal(safeObj.password, undefined);
+    assert.equal(safeObj.geminiApiKey, undefined);
+    assert.equal(safeObj.hasGeminiKey, true);
     assert.equal(safeObj.__v, undefined);
   });
 
@@ -478,7 +400,7 @@ describe("JWT Authentication & Authorization Middleware", () => {
     requireAuth,
     requireRole,
     JWT_SECRET
-  } = require("../middleware/auth");
+  } = require("../server/middleware/auth");
   const jwt = require("jsonwebtoken");
 
   it("should sign a valid JWT token containing user identity and role", () => {
@@ -565,81 +487,51 @@ describe("JWT Authentication & Authorization Middleware", () => {
 });
 
 describe("Authentication & User API Endpoints", () => {
-  const http = require("http");
-  const app = require("../server.js");
-  const { generateToken } = require("../middleware/auth");
+  const { generateToken } = require("../server/middleware/auth");
 
   it("should reject registration when required fields are missing", async () => {
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Incomplete User" })
-      });
-      assert.equal(res.status, 400);
-      const data = await res.json();
-      assert.ok(data.error);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Incomplete User" })
+    });
+    assert.equal(res.status, 400);
+    const data = await res.json();
+    assert.ok(data.error);
   });
 
   it("should reject registration when password does not meet complexity requirements", async () => {
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Weak Password User",
-          email: "weak@elevate.edu",
-          password: "weak" // fails complexity
-        })
-      });
-      assert.equal(res.status, 400);
-      const data = await res.json();
-      assert.ok(data.error.includes("Password must be"));
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Weak Password User",
+        email: "weak@elevate.edu",
+        password: "weak" // fails complexity
+      })
+    });
+    assert.equal(res.status, 400);
+    const data = await res.json();
+    assert.ok(data.error.includes("Password must be"));
   });
 
   it("should authenticate demo student account on /api/auth/login and return JWT token", async () => {
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: "aarav@elevate.edu",
-          password: "password123"
-        })
-      });
-      assert.equal(res.status, 200);
-      const data = await res.json();
-      assert.equal(data.status, "ok");
-      assert.ok(data.token);
-      assert.equal(data.user.email, "aarav@elevate.edu");
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "aarav@elevate.edu",
+        password: "password123"
+      })
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, "ok");
+    assert.ok(data.token);
+    assert.equal(data.user.email, "aarav@elevate.edu");
   });
 
   it("should provide authenticated user profile via GET /api/auth/me", async () => {
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
     const token = generateToken({
       _id: "user_test_me",
       email: "testme@elevate.edu",
@@ -647,26 +539,18 @@ describe("Authentication & User API Endpoints", () => {
       name: "Test Me"
     });
 
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      assert.equal(res.status, 200);
-      const data = await res.json();
-      assert.equal(data.status, "ok");
-      assert.ok(data.user);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    const res = await fetch(`${base}/api/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, "ok");
+    assert.ok(data.user);
   });
 
   it("should restrict GET /api/users to admin/recruiter roles via authorization", async () => {
-    const server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, resolve));
-    const port = server.address().port;
-
     const studentToken = generateToken({
       _id: "usr_student",
       email: "student@elevate.edu",
@@ -679,23 +563,19 @@ describe("Authentication & User API Endpoints", () => {
       role: "admin"
     });
 
-    try {
-      // 1. Student access should be forbidden (403)
-      const forbiddenRes = await fetch(`http://127.0.0.1:${port}/api/users`, {
-        headers: { Authorization: `Bearer ${studentToken}` }
-      });
-      assert.equal(forbiddenRes.status, 403);
+    // 1. Student access should be forbidden (403)
+    const forbiddenRes = await fetch(`${base}/api/users`, {
+      headers: { Authorization: `Bearer ${studentToken}` }
+    });
+    assert.equal(forbiddenRes.status, 403);
 
-      // 2. Admin access should be permitted (200)
-      const allowedRes = await fetch(`http://127.0.0.1:${port}/api/users`, {
-        headers: { Authorization: `Bearer ${adminToken}` }
-      });
-      assert.equal(allowedRes.status, 200);
-      const data = await allowedRes.json();
-      assert.equal(data.status, "ok");
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    // 2. Admin access should be permitted (200)
+    const allowedRes = await fetch(`${base}/api/users`, {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(allowedRes.status, 200);
+    const data = await allowedRes.json();
+    assert.equal(data.status, "ok");
   });
 });
 

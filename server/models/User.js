@@ -1,9 +1,11 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { mergeProjects } = require('../../client/js/projects');
 
 const ProjectSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   desc: { type: String, default: '' },
+  points: { type: [String], default: undefined },
   stack: [{ type: String }],
   status: { type: String, default: 'Completed' },
   githubUrl: { type: String, default: '' },
@@ -68,7 +70,7 @@ const UserSchema = new mongoose.Schema({
   },
   careerGoal: {
     type: String,
-    default: 'Build a strong placement-ready profile with organized documents, visible projects, and structured interview preparation.'
+    default: ''
   },
   skills: [{
     type: String,
@@ -95,14 +97,33 @@ const UserSchema = new mongoose.Schema({
   bufferCommands: false
 });
 
+// Public signups can set profile fields. Staff roles are assigned separately.
+UserSchema.statics.fromRegistration = function({ name, email, password, rollNumber, branch, graduationYear, cgpa, careerGoal, geminiApiKey }) {
+  return new this({
+    name, email, password, role: 'student', rollNumber: rollNumber || undefined,
+    branch: branch || undefined, graduationYear: graduationYear || undefined,
+    cgpa: cgpa === '' ? undefined : cgpa, careerGoal: careerGoal || undefined,
+    geminiApiKey: geminiApiKey || ''
+  });
+};
+
+// An upload, re-analysis and a manual addition can touch the same profile concurrently.
+UserSchema.statics.addProfileProjects = async function(userId, additions, update = {}) {
+  for (;;) {
+    const current = await this.findById(userId).select('projects __v').lean();
+    if (!current) return null;
+    const projects = mergeProjects([...(current.projects || []), ...additions]);
+    const user = await this.findOneAndUpdate({ _id: userId, __v: current.__v ?? null }, {
+      ...update, $set: { ...update.$set, projects }, $inc: { __v: 1 }
+    }, { returnDocument: 'after', runValidators: true });
+    if (user) return user;
+  }
+};
+
 // Hash password with bcrypt before saving
 UserSchema.pre('save', async function() {
   if (!this.isModified('password')) return;
-  if (typeof this.password === 'string' && (this.password.startsWith('$2a$') || this.password.startsWith('$2b$'))) {
-    return;
-  }
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
+  this.password = await bcrypt.hash(this.password, 10);
 });
 
 // Check candidate password against hash
@@ -127,7 +148,10 @@ UserSchema.methods.comparePassword = async function(candidatePassword) {
 // Return user object without sensitive password or internal fields
 UserSchema.methods.toSafeObject = function() {
   const obj = this.toObject();
+  obj.projects = mergeProjects(obj.projects);
   obj.id = obj._id ? obj._id.toString() : obj.id;
+  obj.hasGeminiKey = Boolean(obj.geminiApiKey);
+  delete obj.geminiApiKey;
   delete obj.password;
   delete obj.__v;
   return obj;

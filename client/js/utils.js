@@ -20,6 +20,13 @@
     return num.toFixed(1);
   }
 
+  function getCareerGoal(user) {
+    const goal = (user?.careerGoal || user?.goal || "").trim();
+    // Older accounts stored this placeholder when a student left the field blank.
+    const oldDefault = "Build a strong placement-ready profile with organized documents, visible projects, and structured interview preparation.";
+    return goal === oldDefault ? "" : goal;
+  }
+
   // Check if email format is valid
   function isValidEmail(email) {
     if (typeof email !== "string") return false;
@@ -49,25 +56,6 @@
     return "ST";
   }
 
-  // Sync Gemini API key to local storage for user and global session
-  function syncStoredGeminiKey(email, key) {
-    if (typeof localStorage === "undefined") return;
-    const trimmed = (key || "").trim();
-    try {
-      if (trimmed) {
-        localStorage.setItem("elevate_gemini_api_key", trimmed);
-        if (email) {
-          localStorage.setItem("elevate_gemini_api_key_" + email.toLowerCase(), trimmed);
-        }
-      } else {
-        localStorage.removeItem("elevate_gemini_api_key");
-        if (email) {
-          localStorage.removeItem("elevate_gemini_api_key_" + email.toLowerCase());
-        }
-      }
-    } catch (_) {}
-  }
-
   // Safe getElementById helper
   function byId(id) {
     if (typeof document === "undefined") return null;
@@ -77,10 +65,10 @@
   const ElevateUtils = Object.freeze({
     escapeHtml: escapeHtml,
     formatCgpa: formatCgpa,
+    getCareerGoal: getCareerGoal,
     isValidEmail: isValidEmail,
     isValidPassword: isValidPassword,
     getUserInitials: getUserInitials,
-    syncStoredGeminiKey: syncStoredGeminiKey,
     byId: byId
   });
 

@@ -39,13 +39,15 @@ const ResumeSchema = new mongoose.Schema({
   projects: [{
     name: { type: String, default: '' },
     desc: { type: String, default: '' },
+    points: { type: [String], default: undefined },
     stack: [{ type: String }],
     status: { type: String, default: 'Completed' }
   }],
   certifications: [{
     title: { type: String, default: '' },
     issuer: { type: String, default: 'Verified Platform' },
-    tag: { type: String, default: 'Core Tech' }
+    tag: { type: String, default: 'Core Tech' },
+    issueDate: { type: String, default: '' }
   }],
   isCurrent: {
     type: Boolean,

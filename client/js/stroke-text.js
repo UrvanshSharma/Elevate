@@ -50,7 +50,7 @@
 
       this.options = Object.assign(
         {
-          text: 'WITHOUT LIMITS.',
+          text: this.target.textContent.trim(),
           strokeColor: '#DF493C',
           fillColor: null,
           strokeWidth: 1.4,

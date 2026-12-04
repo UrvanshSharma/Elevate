@@ -1,25 +1,6 @@
 // JWT authentication and role-based access control
 const jwt = require('jsonwebtoken');
-const path = require('path');
-const fs = require('fs');
-
-function resolveJwtSecret() {
-  if (process.env.JWT_SECRET && !process.env.JWT_SECRET.includes('YOUR_JWT_SECRET')) {
-    return process.env.JWT_SECRET.trim();
-  }
-  const envPath = path.join(__dirname, '..', '.env');
-  if (fs.existsSync(envPath)) {
-    try {
-      const match = fs.readFileSync(envPath, 'utf8').match(/^\s*JWT_SECRET\s*=\s*["']?([^"'\r\n]+)["']?/m);
-      if (match && match[1] && !match[1].includes('YOUR_JWT_SECRET')) {
-        return match[1].trim();
-      }
-    } catch (_) {}
-  }
-  return 'elevate_jwt_secret_2026_super_secure_key';
-}
-
-const JWT_SECRET = resolveJwtSecret();
+const { JWT_SECRET } = require('../config');
 const TOKEN_EXPIRY = '7d';
 
 // Generate a JWT token for the user
@@ -80,13 +61,7 @@ function optionalAuth(req, res, next) {
     return next();
   }
 
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
-  } catch (_) {
-    req.user = null;
-  }
-  next();
+  return requireAuth(req, res, next);
 }
 
 // Restrict route to specific user roles

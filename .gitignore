@@ -1,3 +1,6 @@
 node_modules/
 uploads/
 .env
+.elevate-session-key*
+dist/
+.study-library/

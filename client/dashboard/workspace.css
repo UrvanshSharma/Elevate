@@ -1,0 +1,106 @@
+/* These local faces also embed in downloaded résumés. */
+@font-face {
+  font-family: 'Resume Barlow Condensed';
+  src: url('@expo-google-fonts/barlow-condensed/800ExtraBold/BarlowCondensed_800ExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Resume Inter';
+  src: url('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Resume Inter';
+  src: url('@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+.platform-main-col:has(#resume) > section { display: none; }
+.platform-main-col, #workspace-router, .builder-grid > * { min-width: 0; }
+.workspace-page { color: var(--text-main); }
+.reader-panel h2 { font-size: 1.25rem; }
+.workspace-muted { color: var(--text-muted); font-size: .9rem; }
+.workspace-page a, .ws-link { color: #9f3029; text-underline-offset: .2em; }
+.ws-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; }
+.ws-secondary { border: 1px solid var(--border-medium); border-radius: .5rem; padding: .55rem .95rem; font: inherit; cursor: pointer; background: var(--bg-surface-elevated); color: var(--text-main); }
+.ws-link { border: 0; padding: 0; background: none; text-decoration: underline; }
+.ws-field { display: grid; gap: .35rem; font-weight: 600; font-size: .91rem; margin: .75rem 0; }
+.ws-field input, .ws-field textarea { width: 100%; border: 1px solid #beb3b9; border-radius: .45rem; background: var(--bg-surface); color: var(--text-main); padding: .6rem .75rem; font: inherit; font-weight: 400; }
+.ws-field input:focus, .ws-field textarea:focus { outline: 2px solid var(--accent-lime); }
+.ws-check { display: flex; align-items: center; gap: .5rem; }
+.resource-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 1rem 0;
+  list-style: none;
+}
+.resource-card { min-width: 0; gap: 1rem; }
+.resource-card h3 {
+  margin: 0;
+  font: 700 1.3rem/1.15 var(--font-display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.resource-card h3 a { color: inherit; text-decoration: none; }
+.resource-card h3 a:hover, .resource-card h3 a:focus-visible { text-decoration: underline; }
+.resource-date { margin: .5rem 0 0; color: var(--text-muted); font-size: .8rem; }
+.resource-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .85rem; }
+.resource-actions a:first-child { font-weight: 700; }
+.resource-more {
+  width: 100%;
+  overflow-anchor: none;
+  min-height: 44px;
+  justify-content: center;
+  gap: .75rem;
+  color: var(--text-main);
+  font: 600 .85rem var(--font-body);
+}
+.resource-card a, .resource-more { scroll-margin-top: 90px; }
+.resource-more::after {
+  content: '';
+  width: .55rem;
+  height: .55rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.resource-more[aria-expanded="true"]::after { transform: rotate(225deg); }
+.resource-more:focus-visible { outline: 2px solid var(--accent-lime); outline-offset: 2px; }
+.reader-panel { margin: 1.5rem 0; }
+.reader-panel iframe { display: block; width: 100%; height: min(65vh, 650px); margin: .6rem 0; background: #fff; border: 1px solid var(--border-medium); }
+.builder {
+  --font-display: 'Barlow Condensed', 'Resume Barlow Condensed', sans-serif;
+  --font-body: 'Inter', 'Resume Inter', sans-serif;
+  font-family: var(--font-body);
+}
+.builder-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 1.25rem; }
+.builder-form fieldset { padding: .8rem 0 1.2rem; border: 0; border-top: 1px solid var(--border-medium); }
+.builder-form legend { float: none; width: auto; padding-right: .5rem; font: 800 1.25rem/1.2 var(--font-display); text-transform: uppercase; }
+.builder-form .saved-entries { border: 0; padding: 0 0 .5rem; }
+.builder-form .saved-entries legend { font: 600 .9rem/1.4 var(--font-body); text-transform: none; }
+.saved-entries .ws-check { margin-bottom: .35rem; overflow-wrap: anywhere; }
+.ws-entry { margin-bottom: .9rem; }
+.resume-paper { color: var(--text-main); background: #fffefb; border: 1px solid var(--border-medium); border-radius: 2px; padding: clamp(1.1rem, 3vw, 2rem); overflow-wrap: anywhere; font: .95rem/1.5 var(--font-body); }
+.resume-paper h2 { font: 800 2.25rem/1.12 var(--font-display); margin: 0 0 .3rem; }
+.resume-paper h3 { margin: 1.1rem 0 .3rem; padding-bottom: .15rem; border-bottom: 1px solid var(--text-muted); font: 800 1.3rem/1.2 var(--font-display); text-transform: uppercase; }
+.resume-paper p { margin: .15rem 0; white-space: pre-line; }
+.paper-entry { margin-bottom: .6rem; }
+.resume-paper ul { margin: .15rem 0; padding-left: 1.2rem; }
+@media screen {
+  .builder { display: flex; flex-direction: column; height: calc(100dvh - 6.5rem); min-height: 20rem; }
+  .builder-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .builder-form, .builder-preview { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+  .builder-form { padding: 0 .65rem .5rem .2rem; }
+  .builder-preview { padding: .15rem; }
+}
+@media screen and (max-width: 700px) {
+  .builder { padding: 1rem; }
+  .builder-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: .75rem; }
+  .builder-preview { grid-row: 1; }
+  .builder-form { grid-row: 2; border-top: 1px solid var(--border-medium); }
+}

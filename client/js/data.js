@@ -42,16 +42,6 @@
   ];
 
   const SEED_DATA = {
-    overview: {
-      title: "Elevate - Career Development Platform",
-      description: "Unified placement readiness platform built using HTML5, Vanilla CSS, Bootstrap 5, and JavaScript.",
-      problemPoints: [
-        "Fragmented placement study resources across multiple websites and PDFs",
-        "Lack of structured progress tracking for core technical concepts and projects",
-        "Difficulty in maintaining updated resume versions and certified credentials",
-        "Unorganized interview experience logs and peer placement guidance"
-      ]
-    },
     resumes: [
       {
         title: "Resume v3 - Full Stack JS",
@@ -97,52 +87,15 @@
     ],
     companies: [
       {
-        companyName: "Elevate Tech (Demo Sample Placement Drive)",
+        companyName: "Elevate Tech",
         name: "Elevate Tech",
-        role: "Software Engineering Trainee (Demo Sample)",
+        role: "Software Engineering Trainee",
         eligibility: "B.Tech/BE (2026 Batch), DSA, Web Development, Problem Solving",
-        salary: "₹12 LPA (Sample Package)",
+        salary: "₹12 LPA",
         deadline: "Dec 31, 2026",
-        status: "Open Drive",
+        status: "Sample drive",
         applyUrl: "#demo-profile",
         isDemo: true
-      }
-    ],
-    interviewExperiences: [
-      {
-        company: "Infosprint Tech",
-        role: "Software Engineer",
-        difficulty: "Medium",
-        takeaway: "Focus on arrays, async JavaScript, and DOM events."
-      },
-      {
-        company: "Blue Orbit SaaS",
-        role: "Frontend Developer",
-        difficulty: "Medium",
-        takeaway: "Expect responsive UI questions and live API integration."
-      },
-      {
-        company: "Nexa Digital",
-        role: "Software Analyst",
-        difficulty: "Hard",
-        takeaway: "DBMS normalization, SQL joins, and algorithmic problem solving."
-      }
-    ],
-    resources: [
-      {
-        title: "DSA & Core Algorithm Revision",
-        category: "Data Structures",
-        desc: "Top array, string, and dynamic programming interview problems."
-      },
-      {
-        title: "REST API & Async JS Workbook",
-        category: "Web Development",
-        desc: "Practice sets on Promises, async/await, and Fetch API handling."
-      },
-      {
-        title: "Campus Aptitude & Reasoning Pack",
-        category: "Aptitude",
-        desc: "Speed math, logical reasoning, and data interpretation practice."
       }
     ],
     defaultStudent: {

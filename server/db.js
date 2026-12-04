@@ -1,23 +1,6 @@
 // MongoDB connection and default demo student seeder
 const mongoose = require('mongoose');
-const path = require('path');
-const fs = require('fs');
-
-function resolveMongoUri() {
-  if (process.env.MONGODB_URI && !process.env.MONGODB_URI.includes('YOUR_MONGODB_URI')) {
-    return process.env.MONGODB_URI.trim();
-  }
-  const envPath = path.join(__dirname, '.env');
-  if (fs.existsSync(envPath)) {
-    try {
-      const match = fs.readFileSync(envPath, 'utf8').match(/^\s*MONGODB_URI\s*=\s*["']?([^"'\r\n]+)["']?/m);
-      if (match && match[1] && !match[1].includes('YOUR_MONGODB_URI')) {
-        return match[1].trim();
-      }
-    } catch (_) {}
-  }
-  return 'mongodb://127.0.0.1:27017/elevate';
-}
+const { resolveMongoUri } = require('./config');
 
 // Seed the default demo student if not already present
 async function seedDefaultUser() {
@@ -88,7 +71,7 @@ async function connectDb(customUri) {
     await seedDefaultUser();
     return mongoose.connection;
   } catch (err) {
-    console.warn(`[MongoDB Warning] Could not connect to ${uri}: ${err.message}`);
+    console.warn(`[MongoDB Warning] Database connection unavailable (${err.name})`);
     return null;
   }
 }
