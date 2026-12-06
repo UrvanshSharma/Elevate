@@ -6,6 +6,9 @@ const { createLibrary, mongoStore, diskStore } = require('./server/study-library
 
 async function start() {
   const connection = await connectDb();
+  if (!connection && process.env.NODE_ENV === 'production') {
+    throw new Error('Could not connect to the production database. Check MONGODB_URI and database network access.');
+  }
   const store = connection ? mongoStore() : diskStore(path.join(ROOT, '.study-library'));
   const library = createLibrary(store);
   const port = process.env.PORT || 3000;

@@ -31,7 +31,7 @@ router.post('/auth/register', upload.single('resume'), async (req, res) => {
     }
 
     if (!isDbConnected()) {
-      return res.status(503).json({ error: 'MongoDB database is not currently connected.' });
+      return res.status(503).json({ error: 'Registration is temporarily unavailable. Please try again later.' });
     }
 
     // Check if user already exists in database
@@ -43,7 +43,7 @@ router.post('/auth/register', upload.single('resume'), async (req, res) => {
     const newUser = User.fromRegistration({ ...req.body, email: cleanEmail });
     let savedResume;
     if (req.file) {
-      const { record, parsed, reference } = await readUpload(req.file, await getApiKey(req), newUser._id);
+      const { record, parsed, reference } = await readUpload(req.file, getApiKey(), newUser._id);
       newUser.set({ activeResume: record._id, resumeName: record.filename, resumes: [reference],
         skills: parsed.skills, projects: parsed.projects, certificates: parsed.certifications });
       await newUser.validate();
@@ -83,6 +83,10 @@ router.post('/auth/login', async (req, res) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
+    const demoEmail = cleanEmail === 'aarav@elevate.edu';
+    if (process.env.NODE_ENV === 'production' && demoEmail && password.trim() === 'password123') {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
 
     // If MongoDB is connected, authenticate against the database
     if (isDbConnected()) {
@@ -108,7 +112,7 @@ router.post('/auth/login', async (req, res) => {
     }
 
     // Fallback demo login when running without database
-    if (cleanEmail === 'aarav@elevate.edu' && password === 'password123') {
+    if (demoEmail && password === 'password123') {
       const demoUser = {
         id: 'usr_demo_aarav',
         name: 'Aarav Sharma',
@@ -127,9 +131,9 @@ router.post('/auth/login', async (req, res) => {
       return res.json({ status: 'ok', token: token, user: demoUser });
     }
 
-    return res.status(503).json({ error: 'MongoDB database is not currently connected.' });
+    return res.status(503).json({ error: 'Sign-in is temporarily unavailable. Please try again later.' });
   } catch (err) {
-    return res.status(500).json({ error: 'Login error: ' + err.message });
+    return res.status(500).json({ error: 'Could not sign in. Please try again.' });
   }
 });
 
@@ -145,7 +149,7 @@ router.get('/auth/me', requireAuth, async (req, res) => {
     }
     return res.json({ status: 'ok', user: req.user });
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to fetch user profile: ' + err.message });
+    return res.status(500).json({ error: 'Could not load your profile. Please try again.' });
   }
 });
 
@@ -174,9 +178,9 @@ router.put('/auth/profile', requireAuth, async (req, res) => {
     if (Array.isArray(certificates)) user.certificates = certificates;
 
     await user.save();
-    return res.json({ status: 'ok', message: 'Profile updated in MongoDB.', user: user.toSafeObject() });
+    return res.json({ status: 'ok', message: 'Profile updated.', user: user.toSafeObject() });
   } catch (err) {
-    return res.status(500).json({ error: 'Profile update error: ' + err.message });
+    return res.status(500).json({ error: 'Could not update your profile. Please try again.' });
   }
 });
 
@@ -224,25 +228,9 @@ router.get('/users', requireAuth, requireRole('admin', 'recruiter'), async (req,
     }
     return res.json({ status: 'ok', count: 0, users: [] });
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to retrieve users: ' + err.message });
+    return res.status(500).json({ error: 'Could not load the user list.' });
   }
 });
 
-// Save or clear user's Gemini API key
-router.post('/user/gemini-key', requireAuth, async (req, res) => {
-  try {
-    const key = (req.body && typeof req.body.geminiApiKey === 'string') ? req.body.geminiApiKey.trim() : '';
-    if (!isDbConnected()) return res.status(503).json({ error: 'Account storage is unavailable.' });
-    const user = await User.findByIdAndUpdate(req.user.id, { geminiApiKey: key });
-    if (!user) return res.status(404).json({ error: 'Account not found.' });
-    return res.json({
-      status: 'ok',
-      hasGeminiKey: Boolean(key),
-      message: key ? 'Gemini API key saved successfully.' : 'Gemini API key removed.'
-    });
-  } catch (err) {
-    return res.status(500).json({ error: 'Failed to update Gemini API key: ' + err.message });
-  }
-});
 
 module.exports = router;

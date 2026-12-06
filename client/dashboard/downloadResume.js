@@ -11,7 +11,7 @@ pdfMake.addFonts({
 
 export function downloadResume(resume) {
   const content = [];
-  function section(title, rows) {
+  function addSection(title, rows) {
     if (!rows.length) return;
     content.push({
       headlineLevel: 1,
@@ -28,11 +28,11 @@ export function downloadResume(resume) {
 
   if (resume.name) content.push({ text: resume.name, font: 'Barlow', fontSize: 28 });
   if (resume.email) content.push({ text: resume.email });
-  section('Education', resume.education ? [resume.education] : []);
-  section('Technical Skills', resume.skills.length ? [{
+  addSection('Education', resume.education ? [resume.education] : []);
+  addSection('Technical Skills', resume.skills.length ? [{
     ul: resume.skills.map(group => ({ text: [{ text: group.label + ': ', bold: true }, group.text] }))
   }] : []);
-  section('Projects', resume.projects.map(project => ({
+  addSection('Projects', resume.projects.map(project => ({
     margin: [0, 0, 0, 6],
     stack: [
       { text: [{ text: project.name, bold: true }, project.status && ' · ' + project.status] },
@@ -40,7 +40,7 @@ export function downloadResume(resume) {
       ...(project.stack ? [{ text: project.stack, fontSize: 9 }] : [])
     ]
   })));
-  section('Certifications', resume.certificates.length ? [{ ul: resume.certificates.map(entry => entry.text) }] : []);
+  addSection('Certifications', resume.certificates.length ? [{ ul: resume.certificates.map(entry => entry.text) }] : []);
 
   const filename = resume.name.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').trim().slice(0, 100);
   return pdfMake.createPdf({
@@ -49,7 +49,7 @@ export function downloadResume(resume) {
     pageMargins: [42, 38, 42, 38],
     defaultStyle: { font: 'Inter', fontSize: 10.5, lineHeight: 1.2, color: '#281C2A' },
     styles: { heading: { font: 'Barlow', fontSize: 15 } },
-    // Move the table and its heading together when the section body starts on the next page.
+    // Keep a section heading with its first row when the page is nearly full.
     pageBreakBefore: (node, page) => node.headlineLevel === 1 && page.getFollowingNodesOnPage().every(next => next.style === 'heading'),
     content
   }).download(filename ? filename + ' - Resume.pdf' : 'Resume.pdf');

@@ -29,9 +29,9 @@ async function findResumeDocument(userId, filename) {
 // Recover points for older uploads from their saved text on the first profile refresh.
 async function restoreProjectPoints(user) {
   const existing = mergeProjects(user.projects.toObject());
-  const missing = new Set(existing.filter(p => p.points === undefined).map(p => projectKey(p.name)));
-  if (!missing.size || !(user.activeResume || user.resumeName || user.resumes.length)) return user;
-  const additions = [];
+  const missingProjectNames = new Set(existing.filter(p => p.points === undefined).map(p => projectKey(p.name)));
+  if (!missingProjectNames.size || !(user.activeResume || user.resumeName || user.resumes.length)) return user;
+  const recoveredProjects = [];
   const uploads = Resume.find({ userId: user._id, projects: { $elemMatch: { points: { $exists: false } } } })
     .select('extractedText projects.name').sort(newestFirst).lean().cursor();
   for await (const upload of uploads) {
@@ -41,16 +41,16 @@ async function restoreProjectPoints(user) {
       if (file?.fileData) text = await extractTextFromBuffer(file.fileData, file.filename, file.mimeType);
     }
     for (const { name, points } of readProjectSections(text || '', upload.projects)) {
-      if (points.some(Boolean) && missing.delete(projectKey(name))) {
-        additions.push({ name, points });
+      if (points.some(Boolean) && missingProjectNames.delete(projectKey(name))) {
+        recoveredProjects.push({ name, points });
       }
     }
-    if (!missing.size) break;
+    if (!missingProjectNames.size) break;
   }
-  if (!additions.length) return user;
+  if (!recoveredProjects.length) return user;
   // A concurrent upload may have supplied newer points since we read the profile.
   const updated = await User.findOneAndUpdate({ _id: user._id, __v: user.__v ?? null }, {
-    $set: { projects: mergeProjects([...existing, ...additions]) }, $inc: { __v: 1 }
+    $set: { projects: mergeProjects([...existing, ...recoveredProjects]) }, $inc: { __v: 1 }
   }, { returnDocument: 'after' });
   return updated || await User.findById(user._id);
 }

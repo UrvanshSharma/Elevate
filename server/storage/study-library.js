@@ -13,8 +13,8 @@ function mongoStore() {
   return {
     list: () => StudyDocument.find().sort({ sourceUrl: 1 }).lean(),
     async read(id) { return StudyDocument.findById(id).select('title +bytes'); },
-    async save(meta, bytes) {
-      await StudyDocument.updateOne({ _id: meta._id }, { $set: { ...meta, ...(bytes && { bytes }) } }, { upsert: true });
+    async save(chapter, bytes) {
+      await StudyDocument.updateOne({ _id: chapter._id }, { $set: { ...chapter, ...(bytes && { bytes }) } }, { upsert: true });
     },
     async checked() { return (await LibraryState.findById('chapters').lean())?.lastSuccess; },
     async mark(date) { await LibraryState.updateOne({ _id: 'chapters' }, { lastSuccess: date }, { upsert: true }); }
@@ -27,7 +27,7 @@ function diskStore(dir) {
     try { return JSON.parse(await fs.readFile(path.join(dir, name), 'utf8')); }
     catch (error) { if (error.code === 'ENOENT') return fallback; throw error; }
   }
-  async function atomic(name, value) {
+  async function writeFileSafely(name, value) {
     await fs.mkdir(dir, { recursive: true });
     const target = path.join(dir, name);
     const temp = target + '.' + crypto.randomUUID() + '.tmp';
@@ -42,15 +42,15 @@ function diskStore(dir) {
       return Promise.all(records.map(name => readJson(name, null)));
     },
     async read(id) {
-      const meta = await readJson(id + '.json', null);
-      return meta && { title: meta.title, bytes: await fs.readFile(path.join(dir, meta.hash + '.pdf')) };
+      const chapter = await readJson(id + '.json', null);
+      return chapter && { title: chapter.title, bytes: await fs.readFile(path.join(dir, chapter.hash + '.pdf')) };
     },
-    async save(meta, bytes) {
-      if (bytes) await atomic(meta.hash + '.pdf', bytes);
-      await atomic(meta._id + '.json', JSON.stringify(meta));
+    async save(chapter, bytes) {
+      if (bytes) await writeFileSafely(chapter.hash + '.pdf', bytes);
+      await writeFileSafely(chapter._id + '.json', JSON.stringify(chapter));
     },
     checked: () => readJson('checked.json', null),
-    mark: date => atomic('checked.json', JSON.stringify(date))
+    mark: date => writeFileSafely('checked.json', JSON.stringify(date))
   };
 }
 

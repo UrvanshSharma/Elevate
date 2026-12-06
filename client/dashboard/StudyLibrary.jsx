@@ -14,7 +14,7 @@ export function StudyLibrary() {
   const selected = documents.find(doc => doc.id === documentId);
   const pdfUrl = id => '/api/study-library/' + id + '/pdf';
   return <section id="resources" tabIndex={-1} className="elevate-card workspace-page mb-4" aria-labelledby="resources-heading">
-    <h2 id="resources-heading" className="section-heading-editorial">Preparation Study Packs</h2>
+    <h2 id="resources-heading" className="section-title">Preparation Study Packs</h2>
     <p className="workspace-muted"><a href="https://jeffe.cs.illinois.edu/teaching/algorithms/" target="_blank" rel="noreferrer">Algorithms by Jeff Erickson</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
     {error && <p role="alert">Couldn’t load the library. <button className="ws-link" onClick={retry}>Try again</button></p>}
     {!data && !error && <p role="status">Loading study documents…</p>}

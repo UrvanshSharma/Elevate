@@ -90,7 +90,8 @@ const UserSchema = new mongoose.Schema({
   geminiApiKey: {
     type: String,
     default: '',
-    trim: true
+    trim: true,
+    select: false
   }
 }, {
   timestamps: true,
@@ -98,12 +99,11 @@ const UserSchema = new mongoose.Schema({
 });
 
 // Public signups can set profile fields. Staff roles are assigned separately.
-UserSchema.statics.fromRegistration = function({ name, email, password, rollNumber, branch, graduationYear, cgpa, careerGoal, geminiApiKey }) {
+UserSchema.statics.fromRegistration = function({ name, email, password, rollNumber, branch, graduationYear, cgpa, careerGoal }) {
   return new this({
     name, email, password, role: 'student', rollNumber: rollNumber || undefined,
     branch: branch || undefined, graduationYear: graduationYear || undefined,
-    cgpa: cgpa === '' ? undefined : cgpa, careerGoal: careerGoal || undefined,
-    geminiApiKey: geminiApiKey || ''
+    cgpa: cgpa === '' ? undefined : cgpa, careerGoal: careerGoal || undefined
   });
 };
 
@@ -150,7 +150,6 @@ UserSchema.methods.toSafeObject = function() {
   const obj = this.toObject();
   obj.projects = mergeProjects(obj.projects);
   obj.id = obj._id ? obj._id.toString() : obj.id;
-  obj.hasGeminiKey = Boolean(obj.geminiApiKey);
   delete obj.geminiApiKey;
   delete obj.password;
   delete obj.__v;

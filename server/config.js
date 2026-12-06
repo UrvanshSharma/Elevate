@@ -25,8 +25,11 @@ function localSigningSecret() {
   return fs.readFileSync(file, 'utf8').trim();
 }
 
-const JWT_SECRET = configuredSecret && !templateSecrets.includes(configuredSecret)
-  ? configuredSecret : localSigningSecret();
+const hasSigningSecret = configuredSecret && !templateSecrets.includes(configuredSecret);
+if (process.env.NODE_ENV === 'production' && !hasSigningSecret) {
+  throw new Error('Set JWT_SECRET for the production service.');
+}
+const JWT_SECRET = hasSigningSecret ? configuredSecret : localSigningSecret();
 
 function resolveMongoUri() {
   const uri = process.env.MONGODB_URI?.trim();

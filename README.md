@@ -2,6 +2,8 @@
 
 Elevate is a student placement portal. Students can build a résumé from their profile, showcase projects and certificates, read interview experiences, and download placement preparation material.
 
+For a file-by-file guide, feature diagrams, and line-by-line examples, read [the code walkthrough](explain.md).
+
 ## Run locally
 
 Use Node.js 22.12 or newer. To save student accounts, uploads, and personal settings, start MongoDB locally or set `MONGODB_URI` to your database connection string. The demo workspace also runs without MongoDB.
@@ -21,8 +23,19 @@ The default setup needs no environment file. To override a setting, copy [.env.e
 | --- | --- |
 | `PORT` | Express listens on `3000`. |
 | `MONGODB_URI` | Defaults to `mongodb://127.0.0.1:27017/elevate`. |
-| `JWT_SECRET` | Signs login tokens. With the local default, the server creates and reuses a private `.elevate-session-key` file. Set a stable shared secret when running multiple instances. |
-| `GEMINI_API_KEY` | Optional server key for résumé metadata and placement suggestions. Signed-in students can also save a personal key. |
+| `JWT_SECRET` | Signs login tokens. Set a stable random secret in production. Local development can use a generated `.elevate-session-key` file. |
+| `GEMINI_API_KEY` | Optional server-side secret for résumé extraction and placement suggestions. Guests can explore the sample listings. |
+
+## Deploying Elevate
+
+Express serves the built React dashboard, the landing page, and the API. One Node web service and one MongoDB database are enough.
+
+1. Create a MongoDB Atlas database and an application user with read/write access to the Elevate database. Copy its driver connection string and include the database name, for example `/elevate`. [Atlas connection guide](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/)
+2. Push the project to your own Git repository. Keep `.env` and `.elevate-session-key` private. In Render, create a **Web Service** from the repository root. Use Node 24.x, build with `npm ci --include=dev && npm run build`, start with `node server.js`, and set the health check path to `/api/health`. [Render Express guide](https://render.com/docs/deploy-node-express-app)
+3. Set `NODE_ENV=production`, `MONGODB_URI`, and `JWT_SECRET` in the service environment. Generate the signing secret once with a password manager and keep it across redeploys. Add `GEMINI_API_KEY` there if you want the AI features. In Atlas Network Access, allow the ranges listed under **Connect → Outbound** for this service. [Render environment variables](https://render.com/docs/configure-environment-variables) · [Outbound IP ranges](https://render.com/docs/outbound-ip-addresses)
+4. After deployment, sign up with a test account, upload a résumé, sign out and back in, download it, and open a study PDF. Production requires a reachable database and skips the local demo login. Accounts, uploaded résumés, and study PDFs persist in Atlas.
+
+For a class demo, Render’s free service sleeps after 15 minutes without inbound traffic. A study refresh that becomes due while it sleeps can run when the service wakes. An always-on instance can run those checks throughout the day. [Render free service limits](https://render.com/docs/free)
 
 ## How the dashboard uses data
 
@@ -30,7 +43,7 @@ The default setup needs no environment file. To override a setting, copy [.env.e
 | --- | --- |
 | Profile and portfolio | The profile holds academic details, skills, projects, and certificates. Project cards show the title, status, and technologies. Hover over a card or activate **Project details** to see its points. |
 | Résumé uploads | A signed-in upload saves a version and makes it active. Text-based PDFs and TXT files support extraction. DOC and DOCX files support storage and download. The upload limit is 10 MiB. |
-| Résumé builder | Select saved projects and certificates, edit a draft beside the preview, then download a PDF. Edits belong to the current dashboard visit. |
+| Résumé builder | Select saved projects and certificates, edit the draft, then download a PDF. Phones have a collapsible live preview pinned above the form. Larger screens show the preview beside the editor. |
 | Interview Hub | The server fetches candidate write-ups from GeeksforGeeks on request and caches them in memory for 15 minutes. After a failed refresh it keeps the last successful list and can retry on a request after one minute. Cards link to the article and a related YouTube search. |
 | Study library | While the server runs, it checks Jeff Erickson’s *Algorithms* collection when due, saves new or changed chapter PDFs, and retries a failed refresh after 15 minutes. A successful check schedules the next one in 24 hours. Chapters use MongoDB when connected at startup, or `.study-library/` for the local demo. |
 | Placement drives | Gemini generates suggestions when available. The dashboard labels fallback listings as sample drives. Check the employer’s listing for current eligibility and deadlines. |
@@ -68,10 +81,9 @@ All paths below start with `/api`. Send `Authorization: Bearer <token>` for acco
 
 | Purpose | Method and path |
 | --- | --- |
-| Server and database status | `GET /health` |
+| Service readiness | `GET /health` |
 | Account and profile | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PUT /auth/profile` |
 | Add portfolio entries | `POST /auth/profile/projects`, `POST /auth/profile/certificates` |
-| Personal Gemini key | `POST /user/gemini-key` |
 | Recruiter or admin directory | `GET /users` |
 | Parse or upload a résumé | `POST /resume/parse` returns extracted data for guests and saves a version for signed-in students. |
 | Re-analyze or download a saved résumé | `POST /resume/reparse`, `GET /resume/download`. Both use the owner’s active résumé by default. |

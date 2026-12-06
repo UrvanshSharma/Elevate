@@ -4,6 +4,7 @@ const { resolveMongoUri } = require('./config');
 
 // Seed the default demo student if not already present
 async function seedDefaultUser() {
+  if (process.env.NODE_ENV === 'production') return;
   try {
     const { User } = require('./models');
     const existing = await User.findOne({ email: 'aarav@elevate.edu' });

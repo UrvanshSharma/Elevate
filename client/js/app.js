@@ -10,10 +10,9 @@
   // Mutable application state initialized from seed data
   const state = {
     searchQuery: "",
+    drivePage: 0,
     data: JSON.parse(JSON.stringify(Data.SEED_DATA)),
-    skills: (Data.DEFAULT_SKILLS || []).slice(),
-    driveSource: null,
-    serverHasGeminiKey: false
+    skills: (Data.DEFAULT_SKILLS || []).slice()
   };
 
   // Render student skill tags
@@ -22,19 +21,27 @@
     if (!container) return;
 
     const list = Array.isArray(skillsArray) ? skillsArray : state.skills;
-    let htmlContent = "";
-    for (let i = 0; i < list.length; i++) {
-      const skill = list[i];
-      htmlContent += `<span class="skill-tag-editorial">${Utils.escapeHtml(skill)}</span>`;
+    const previewCount = 6;
+    container.innerHTML = list.map((skill, index) =>
+      `<span class="skill-tag${index >= previewCount ? ' extra-skill' : ''}">${Utils.escapeHtml(skill)}</span>`
+    ).join("");
+
+    const toggle = Utils.byId("skills-toggle");
+    if (!toggle) return;
+    toggle.hidden = list.length <= previewCount;
+    function showAll(expanded) {
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.textContent = expanded ? "Show fewer skills" : `Show all ${list.length} skills`;
     }
-    container.innerHTML = htmlContent;
+    showAll(!toggle.hidden && toggle.getAttribute("aria-expanded") === "true");
+    toggle.onclick = () => showAll(toggle.getAttribute("aria-expanded") !== "true");
   }
 
   function getCurrentUser() {
     return Auth.getCurrentUser();
   }
 
-  function applySessionData(user = getCurrentUser()) {
+  function loadProfileIntoDashboard(user = getCurrentUser()) {
     state.skills = user ? (user.skills || []) : Data.DEFAULT_SKILLS.slice();
     const data = user || Data.SEED_DATA;
     state.data.projects = mergeProjects(data.projects || []);
@@ -49,6 +56,9 @@
     renderProjects();
   }
 
+  const phoneScreen = typeof window !== "undefined" && window.matchMedia
+    ? window.matchMedia("(max-width: 768px)") : null;
+
   // Render placement drive cards with search filter
   function renderCompanies(query) {
     const container = Utils.byId("company-list");
@@ -56,7 +66,10 @@
 
     if (typeof query === "string") {
       state.searchQuery = query.toLowerCase().trim();
+      state.drivePage = 0;
     }
+    const pager = Utils.byId("drive-pager");
+    if (pager) pager.hidden = true;
 
     const isReal = Boolean(getCurrentUser());
     const companies = state.data.companies || [];
@@ -64,7 +77,7 @@
     // If real student has no drives loaded yet and query is empty
     if (isReal && companies.length === 0 && !state.searchQuery) {
       container.innerHTML = `
-        <div class="nested-subcard p-4 text-center my-3 w-100">
+        <div class="detail-card p-4 text-center my-3 w-100">
           <p class="text-secondary small mb-3">No placement drives available.</p>
           <div class="d-flex justify-content-center gap-2 flex-wrap">
             <button type="button" class="btn btn-sm btn-primary rounded-pill fw-bold" onclick="ElevateApp.fetchLiveOpportunities(true)">Search Again ↻</button>
@@ -85,43 +98,50 @@
     }
 
     if (filtered.length === 0) {
-      container.innerHTML = `<div class="nested-subcard text-secondary small w-100 p-3 text-center">No matching company drives found for "${Utils.escapeHtml(state.searchQuery)}".</div>`;
+      container.innerHTML = `<div class="detail-card text-secondary small w-100 p-3 text-center">No matching company drives found for "${Utils.escapeHtml(state.searchQuery)}".</div>`;
       return;
     }
 
+    const pageSize = 4;
+    const pageCount = Math.ceil(filtered.length / pageSize);
+    state.drivePage = Math.min(state.drivePage, pageCount - 1);
+    const start = state.drivePage * pageSize;
+    const visibleDrives = phoneScreen?.matches ? filtered.slice(start, start + pageSize) : filtered;
+    if (pager && phoneScreen?.matches && pageCount > 1) {
+      pager.hidden = false;
+      Utils.byId("previous-drives").disabled = state.drivePage === 0;
+      Utils.byId("next-drives").disabled = state.drivePage === pageCount - 1;
+      Utils.byId("drive-page-number").textContent = `Page ${state.drivePage + 1} of ${pageCount}`;
+    }
     let htmlContent = "";
 
-    for (let i = 0; i < filtered.length; i++) {
-      const c = filtered[i];
+    for (const [i, c] of visibleDrives.entries()) {
       const companyName = c.companyName || c.name || "Company";
       const initials = (c.logoText || (typeof Utils.getUserInitials === "function" ? Utils.getUserInitials(companyName) : "CO") || "CO").slice(0, 2).toUpperCase();
       const salaryText = c.salary || "";
 
       let applyButtonHtml = "";
-      if (c.isDemo || c.applyUrl === "#sample-demo" || c.isSampleMock) {
-        applyButtonHtml = `<button type="button" class="btn btn-outline-warning btn-sm fw-bold rounded-pill text-warning border-warning" onclick="ElevateApp.openGeminiModal();">Gemini settings</button>`;
-      } else if (typeof c.applyUrl === "string" && /^https?:\/\//i.test(c.applyUrl)) {
+      const sample = c.isDemo || c.isSampleMock || c.applyUrl === "#sample-demo";
+      if (!sample && typeof c.applyUrl === "string" && /^https?:\/\//i.test(c.applyUrl)) {
         applyButtonHtml = `<a href="${Utils.escapeHtml(c.applyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary d-inline-flex align-items-center gap-1" title="Open direct application link">Apply Directly ↗</a>`;
-      } else {
-        applyButtonHtml = `<button type="button" class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary" onclick="document.getElementById('open-auth').click();">Apply via Elevate →</button>`;
       }
 
       htmlContent += `
-        <div class="placement-brick nested-subcard" role="article" aria-label="${Utils.escapeHtml(companyName)} drive details">
+        <div class="drive-card detail-card" role="article" aria-label="${Utils.escapeHtml(companyName)} drive details">
           <!-- Top Bar: Logo & Status Badge -->
-          <div class="brick-top-bar mb-3">
+          <div class="drive-header mb-3">
             <div class="company-logo-box" aria-label="${Utils.escapeHtml(companyName)} logo">
               <span class="company-logo-initials">${Utils.escapeHtml(initials)}</span>
             </div>
-            <span class="badge-status-lime">${Utils.escapeHtml(c.status || "Open Drive")}</span>
+            <span class="item-status-badge">${Utils.escapeHtml(c.status || "Open Drive")}</span>
           </div>
 
-          <!-- Primary Brick Info (Always Visible) -->
-          <div class="brick-primary-info">
-            <h5 class="brick-company-name mb-1">${Utils.escapeHtml(companyName)}</h5>
-            <p class="brick-role-title mb-2">${Utils.escapeHtml(c.role || "Software Role")}</p>
+          <!-- Company and role -->
+          <div class="drive-summary">
+            <h5 class="drive-company mb-1">${Utils.escapeHtml(companyName)}</h5>
+            <p class="drive-role mb-2">${Utils.escapeHtml(c.role || "Software Role")}</p>
             ${salaryText ? `
-            <div class="brick-salary-tag mb-2 d-inline-flex align-items-center gap-1" title="Package / Stipend">
+            <div class="drive-salary mb-2 d-inline-flex align-items-center gap-1" title="Package / Stipend">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
                 <line x1="12" y1="1" x2="12" y2="23"/>
                 <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
@@ -129,28 +149,30 @@
               <span>${Utils.escapeHtml(salaryText)}</span>
             </div>
             ` : ''}
-            <div class="brick-idle-hint d-flex align-items-center gap-2">
-              <span class="brick-hint-dot"></span>
+            <div class="drive-more-hint d-flex align-items-center gap-2">
+              <span class="hint-dot"></span>
               <span>Hover for eligibility &amp; apply &darr;</span>
             </div>
+            <button type="button" class="drive-toggle" aria-label="Details for ${Utils.escapeHtml(companyName)}"
+              aria-controls="drive-details-${i}" aria-expanded="false">Details</button>
           </div>
 
           <!-- Full Details (Revealed on Hover / Tap) -->
-          <div class="brick-expanded-details">
-            <div class="brick-divider my-2"></div>
+          <div class="drive-details" id="drive-details-${i}">
+            <div class="drive-divider my-2"></div>
             ${salaryText ? `
-            <div class="brick-detail-group mb-2">
-              <span class="brick-detail-label">PACKAGE / STIPEND</span>
-              <p class="brick-detail-value brick-salary-highlight mb-0">${Utils.escapeHtml(salaryText)}</p>
+            <div class="drive-detail-group mb-2">
+              <span class="drive-detail-label">PACKAGE / STIPEND</span>
+              <p class="drive-detail-value drive-salary-highlight mb-0">${Utils.escapeHtml(salaryText)}</p>
             </div>
             ` : ''}
-            <div class="brick-detail-group mb-2">
-              <span class="brick-detail-label">ELIGIBILITY &amp; TECH STACK</span>
-              <p class="brick-detail-value mb-0">${Utils.escapeHtml(c.eligibility || "Eligible for 2026 Batch")}</p>
+            <div class="drive-detail-group mb-2">
+              <span class="drive-detail-label">ELIGIBILITY &amp; TECH STACK</span>
+              <p class="drive-detail-value mb-0">${Utils.escapeHtml(c.eligibility || "Eligible for 2026 Batch")}</p>
             </div>
-            <div class="brick-detail-group mb-3">
-              <span class="brick-detail-label">APPLICATION DEADLINE</span>
-              <div class="brick-deadline-tag d-flex align-items-center gap-1">
+            <div class="drive-detail-group mb-3">
+              <span class="drive-detail-label">APPLICATION DEADLINE</span>
+              <div class="drive-deadline d-flex align-items-center gap-1">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                   <circle cx="12" cy="12" r="10"/>
                   <polyline points="12 6 12 12 16 14"/>
@@ -158,7 +180,7 @@
                 <span>${Utils.escapeHtml(c.deadline || "Open Drive")}</span>
               </div>
             </div>
-            <div class="brick-action-btn">
+            <div class="drive-action">
               ${applyButtonHtml}
             </div>
           </div>
@@ -168,213 +190,87 @@
     container.innerHTML = htmlContent;
 
     // Support touch devices or click to toggle details with automatic closing
-    const bricks = container.querySelectorAll(".placement-brick");
-    bricks.forEach(function (brick) {
-      brick.addEventListener("click", function (e) {
-        if (e.target.closest("a, button")) return;
-        const wasExpanded = brick.classList.contains("is-expanded");
-        bricks.forEach(function (b) { b.classList.remove("is-expanded"); });
-        if (!wasExpanded) {
-          brick.classList.add("is-expanded");
-        }
+    const driveCards = container.querySelectorAll(".drive-card");
+    driveCards.forEach(function (card) {
+      card.addEventListener("click", function (e) {
+        if (e.target.closest("a, button") && !e.target.closest(".drive-toggle")) return;
+        const wasExpanded = card.classList.contains("is-expanded");
+        driveCards.forEach(item => {
+          const expanded = !wasExpanded && item === card;
+          item.classList.toggle("is-expanded", expanded);
+          item.querySelector(".drive-toggle").setAttribute("aria-expanded", String(expanded));
+        });
       });
 
       // Automatically close when mouse leaves the card
-      brick.addEventListener("pointerleave", function (event) {
-        if (event.pointerType === "mouse") brick.classList.remove("is-expanded");
+      card.addEventListener("pointerleave", function (event) {
+        if (event.pointerType === "mouse" && !phoneScreen?.matches) {
+          card.classList.remove("is-expanded");
+          card.querySelector(".drive-toggle").setAttribute("aria-expanded", "false");
+        }
       });
     });
 
   }
 
   // Sample drives used when Gemini API is offline
-  const OFFLINE_SAMPLE_COMPANIES = (Data.SEED_DATA?.companies || []).map(company => ({ ...company, isSampleMock: true }));
-
-  let guestKey = "";
+  const SAMPLE_DRIVES = (Data.SEED_DATA?.companies || []).map(company => ({ ...company, isSampleMock: true }));
   let driveRequest = 0;
-  function getGeminiApiKey() {
-    const user = getCurrentUser();
-    if (!user) return guestKey;
-    // Older clients cached personal keys locally. Use only the signed-in account's copy until it is saved.
-    if (!user.hasGeminiKey) return localStorage.getItem("elevate_gemini_api_key_" + user.email.toLowerCase()) || "";
-    return "";
-  }
-
-  function hasGeminiApiKey() {
-    return Boolean(getCurrentUser()?.hasGeminiKey || getGeminiApiKey() || state.serverHasGeminiKey);
-  }
-
-  // Check if backend server has Gemini API key configured in .env
-  async function checkServerGeminiStatus() {
-    try {
-      const resp = await fetch("/api/health");
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && data.hasGeminiKey) {
-          state.serverHasGeminiKey = true;
-          updateGeminiBadge();
-          if (root.ElevateAuth && typeof root.ElevateAuth.updateGeminiStatus === "function") {
-            root.ElevateAuth.updateGeminiStatus(true);
-          }
-          return true;
-        }
-      }
-    } catch (_) {}
-    return false;
-  }
-
-  // Update Gemini badge status on UI
-  function updateGeminiBadge() {
-    const badge = Utils.byId("live-feed-badge");
-    if (!badge) return;
-    const offline = state.driveSource === "offline" || !hasGeminiApiKey();
-    badge.classList.toggle("badge-offline", offline);
-    if (state.driveSource === "gemini") badge.textContent = "AI suggestions · Check employer listing";
-    else if (offline) badge.textContent = "Offline · Sample drives";
-    else badge.textContent = "Gemini available";
-  }
-
-  // Open Gemini API key modal
-  function openGeminiModal() {
-    const input = Utils.byId("gemini-key-input");
-    const statusMsg = Utils.byId("gemini-key-status-msg");
-    const key = getCurrentUser()?.hasGeminiKey || getGeminiApiKey();
-    if (input) input.value = "";
-    if (statusMsg) {
-      if (key) {
-        statusMsg.style.color = "#00f3a4";
-        statusMsg.textContent = "Using your personal key.";
-      } else if (state.serverHasGeminiKey) {
-        statusMsg.style.color = "#00f3a4";
-        statusMsg.textContent = "Using the server key.";
-      } else {
-        statusMsg.style.color = "#ff5c5c";
-        statusMsg.textContent = "No key configured.";
-      }
-    }
-    const modalEl = Utils.byId("gemini-key-modal");
-    if (!modalEl) return;
-
-    if (typeof bootstrap !== "undefined" && bootstrap.Modal) {
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      return;
-    }
-
-    modalEl.style.display = "block";
-    modalEl.classList.add("show");
-    modalEl.removeAttribute("aria-hidden");
-    modalEl.setAttribute("aria-modal", "true");
-  }
-
-  // Close Gemini API key modal
-  function hideGeminiModal() {
-    const modalEl = Utils.byId("gemini-key-modal");
-    if (!modalEl) return;
-
-    if (typeof bootstrap !== "undefined" && bootstrap.Modal) {
-      const modal = bootstrap.Modal.getInstance(modalEl);
-      if (modal) modal.hide();
-      return;
-    }
-
-    modalEl.style.display = "none";
-    modalEl.classList.remove("show");
-    modalEl.setAttribute("aria-hidden", "true");
-    modalEl.removeAttribute("aria-modal");
-  }
-
-  // Save or clear user's Gemini key
-  async function saveGeminiKey(key) {
-    const trimmed = (key || "").trim();
-    const user = getCurrentUser();
-
-    const token = Auth.getToken();
-    if (user && token) {
-      try {
-        const response = await Auth.sessionFetch("/api/user/gemini-key", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ geminiApiKey: trimmed })
-        }, token);
-        const data = await response.json();
-        if (token !== Auth.getToken()) return;
-        if (!response.ok) throw new Error(data.error || "Could not save key. Please retry.");
-        localStorage.removeItem("elevate_gemini_api_key_" + user.email.toLowerCase());
-        Auth.cacheProfile({ ...getCurrentUser(), hasGeminiKey: data.hasGeminiKey });
-      } catch (error) {
-        Utils.byId("gemini-key-status-msg").textContent = error.message;
-        return;
-      }
-    } else if (!user) {
-      guestKey = trimmed;
-    } else return;
-    localStorage.removeItem("elevate_gemini_api_key");
-    updateGeminiBadge();
-    hideGeminiModal();
-    fetchLiveOpportunities();
-  }
-
-  // Clear Gemini API key
-  async function clearGeminiKey() {
-    await saveGeminiKey("");
-  }
 
   // Fetch live placement drives from server
   async function fetchLiveOpportunities() {
     const request = ++driveRequest;
     const token = Auth.getToken();
-    const badge = Utils.byId("live-feed-badge");
+    const badge = Utils.byId("drive-source");
     if (badge) badge.textContent = "Checking placement drives…";
-    let companies = OFFLINE_SAMPLE_COMPANIES;
+    let companies = SAMPLE_DRIVES;
     let source = "offline";
-    let warning;
     try {
-      const headers = {};
-      const key = getGeminiApiKey();
-      if (key) headers["x-gemini-key"] = key;
-      const response = await Auth.sessionFetch("/api/drives/live", { headers }, token);
+      const response = await Auth.sessionFetch("/api/drives/live", {}, token);
       if (response.ok) {
         const payload = await response.json();
         if (Array.isArray(payload.drives) && payload.drives.length) {
           companies = payload.drives;
           source = payload.source;
-          warning = payload.warning;
         }
       }
     } catch { /* The bundled sample remains available offline. */ }
     if (request !== driveRequest || token !== Auth.getToken()) return;
     state.data.companies = companies.slice();
     renderCompanies();
-    state.driveSource = source;
-    updateGeminiBadge();
-    if (badge && warning) badge.textContent = warning + " Showing sample drives.";
+    if (badge) badge.textContent = source === "gemini" ? "Suggested drives · Confirm details with the employer." : "Sample drives";
     return state.data.companies;
   }
 
   // Format an asset item row (resumes and certificates)
-  function renderAssetRow(title, subtitle, badge) {
+  function renderDocumentRow(title, subtitle, badge) {
     return `
       <div class="asset-item-row">
         <div>
           <strong class="d-block small text-white">${Utils.escapeHtml(title || "")}</strong>
           <small style="color:var(--text-muted); font-size:0.75rem; font-family:var(--font-mono);">${Utils.escapeHtml(subtitle || "")}</small>
         </div>
-        <span class="badge-status-lime">${Utils.escapeHtml(badge || "")}</span>
+        <span class="item-status-badge">${Utils.escapeHtml(badge || "")}</span>
       </div>
     `;
   }
 
-  function renderResumeRow(r) {
-    return r ? renderAssetRow(r.title || "Resume", r.detail || "", r.status || "Active") : "";
+  function renderResumeRow(resume) {
+    if (!resume) return "";
+    const detail = (resume.detail || "").replace(/^AI Analy[sz]ed & Stored in Database$/i, "Uploaded résumé");
+    return renderDocumentRow(resume.title || "Resume", detail, resume.status || "Active");
   }
 
-  function renderCertRow(c) {
-    return c ? renderAssetRow(c.title || "Certification", c.issuer || c.detail || "", c.tag || c.status || "Credential") : "";
+  function renderCertRow(certificate) {
+    if (!certificate) return "";
+    return renderDocumentRow(certificate.title || "Certification", certificate.issuer || certificate.detail || "",
+      certificate.tag || certificate.status || "Credential");
   }
 
-  // Handle disclosure drawer for stacked items
-  function attachStackDrawerListeners(container) {
+  // Handle clicks and mouse exits on the document list.
+  function bindDocumentList(container) {
     if (!container) return;
-    const stack = container.querySelector(".asset-stack-brick");
+    const stack = container.querySelector(".document-list");
     if (stack) {
       stack.addEventListener("click", function (e) {
         if (e.target.closest("a, button, input")) return;
@@ -386,51 +282,51 @@
     }
   }
 
-  // Generic drawer stack renderer for asset bricks (resumes & certificates)
-  function renderAssetStack(containerId, items, rowRenderer, emptyMsg, itemLabel) {
+  // Show the first document and let the student expand the rest.
+  function renderDocumentList(containerId, items, renderRow, emptyMessage, itemLabel) {
     const container = Utils.byId(containerId);
     if (!container) return;
 
     if (items.length === 0) {
       container.innerHTML = `
-        <div class="p-3 text-center nested-subcard my-2" style="background:var(--bg-canvas); border:1px dashed var(--border-subtle); border-radius:12px;">
-          <small class="text-secondary" style="font-family:var(--font-mono); font-size:0.75rem;">${emptyMsg}</small>
+        <div class="p-3 text-center detail-card my-2" style="background:var(--bg-canvas); border:1px dashed var(--border-subtle); border-radius:12px;">
+          <small class="text-secondary" style="font-family:var(--font-mono); font-size:0.75rem;">${emptyMessage}</small>
         </div>
       `;
       return;
     }
 
     if (items.length === 1) {
-      container.innerHTML = rowRenderer(items[0]);
+      container.innerHTML = renderRow(items[0]);
       return;
     }
 
     const topItem = items[0];
     const remainingItems = items.slice(1);
-    const drawerItemsHtml = remainingItems.map(rowRenderer).join("");
+    const remainingRows = remainingItems.map(renderRow).join("");
 
     container.innerHTML = `
-      <div class="asset-stack-brick" tabindex="0" role="region" aria-label="${Utils.escapeHtml(itemLabel)} stack">
-        ${rowRenderer(topItem)}
-        <div class="asset-idle-hint" title="Hover to view all ${Utils.escapeHtml(itemLabel)}">
+      <div class="document-list" tabindex="0" role="region" aria-label="${Utils.escapeHtml(itemLabel)} stack">
+        ${renderRow(topItem)}
+        <div class="show-more-hint" title="Hover to view all ${Utils.escapeHtml(itemLabel)}">
           <div class="d-flex align-items-center gap-2">
-            <span class="brick-hint-dot"></span>
+            <span class="hint-dot"></span>
             <span style="font-family:var(--font-mono); font-size:0.75rem; color:var(--text-secondary); font-weight:600;">+${remainingItems.length}, Hover to reveal</span>
           </div>
           <span style="font-family:var(--font-mono); font-size:0.75rem; color:var(--accent-coral);">&darr;</span>
         </div>
-        <div class="asset-expanded-drawer d-flex flex-column gap-2 mt-2">
-          ${drawerItemsHtml}
+        <div class="document-list-details d-flex flex-column gap-2 mt-2">
+          ${remainingRows}
         </div>
       </div>
     `;
 
-    attachStackDrawerListeners(container);
+    bindDocumentList(container);
   }
 
   // Render active and backup resume versions
   function renderResumes() {
-    renderAssetStack(
+    renderDocumentList(
       "resume-list",
       state.data.resumes || [],
       renderResumeRow,
@@ -443,7 +339,7 @@
   function renderCertificates() {
     const certificates = state.data.certificates;
 
-    renderAssetStack(
+    renderDocumentList(
       "certificate-grid",
       certificates,
       renderCertRow,
@@ -462,7 +358,7 @@
     if (projects.length === 0) {
       container.innerHTML = `
         <div class="col-12">
-          <div class="nested-subcard p-4 text-center my-2" style="background:var(--bg-canvas); border:1px dashed var(--border-subtle); border-radius:14px;">
+          <div class="detail-card p-4 text-center my-2" style="background:var(--bg-canvas); border:1px dashed var(--border-subtle); border-radius:14px;">
             <p class="text-white fw-bold mb-1">No projects added.</p>
           </div>
         </div>
@@ -471,15 +367,15 @@
     }
 
     const escape = Utils.escapeHtml;
-    const tags = list => list.map(tag => `<span class="skill-tag-editorial">${escape(tag)}</span>`).join("");
-    container.innerHTML = projects.map(p => {
-      const stack = p.stack || [];
-      const description = p.points?.length
-        ? `<ul>${p.points.map(point => `<li>${escape(point)}</li>`).join("")}</ul>`
-        : p.desc ? `<p>${escape(p.desc)}</p>` : "";
+    const tags = list => list.map(tag => `<span class="skill-tag">${escape(tag)}</span>`).join("");
+    container.innerHTML = projects.map(project => {
+      const stack = project.stack || [];
+      const description = project.points?.length
+        ? `<ul>${project.points.map(point => `<li>${escape(point)}</li>`).join("")}</ul>`
+        : project.desc ? `<p>${escape(project.desc)}</p>` : "";
       const extraTags = stack.length > 4 ? `<div class="project-tags">${tags(stack.slice(4))}</div>` : "";
-      return `<div class="col-md-6"><article class="nested-subcard project-card">
-        <header><h5>${escape(p.name)}</h5>${p.status ? `<span class="badge-status-cyan">${escape(p.status)}</span>` : ""}</header>
+      return `<div class="col-md-6"><article class="detail-card project-card">
+        <header><h5>${escape(project.name)}</h5>${project.status ? `<span class="project-status-badge">${escape(project.status)}</span>` : ""}</header>
         ${stack.length ? `<div class="project-tags">${tags(stack.slice(0, 4))}</div>` : ""}
         ${description || extraTags ? `<details><summary>Project details</summary>${description}${extraTags}</details>` : ""}
       </article></div>`;
@@ -488,10 +384,10 @@
     for (const details of container.querySelectorAll("details")) {
       const card = details.closest("article");
       card.addEventListener("pointerenter", event => {
-        if (event.pointerType === "mouse") details.open = true;
+        if (event.pointerType === "mouse" && !phoneScreen?.matches) details.open = true;
       });
       card.addEventListener("pointerleave", event => {
-        if (event.pointerType === "mouse") details.open = false;
+        if (event.pointerType === "mouse" && !phoneScreen?.matches) details.open = false;
       });
       card.addEventListener("keydown", event => {
         if (event.key === "Escape") details.open = false;
@@ -524,24 +420,24 @@
     }, 3000);
   }
 
-  function navigateWorkspace(path) {
+  function goToPage(path) {
     if (location.pathname === path) return;
     if (root.ElevateRoutes) root.ElevateRoutes.navigate(path);
     else history.replaceState(null, "", path);
   }
 
   function showDashboard() {
-    if (!location.pathname.startsWith("/dashboard")) navigateWorkspace("/dashboard/profile");
+    if (!location.pathname.startsWith("/dashboard")) goToPage("/dashboard/profile");
     renderAll();
   }
 
   function showLanding() {
-    navigateWorkspace("/");
+    goToPage("/");
   }
 
-  function applyResumeParseResult(result) {
+  function updateProfileAfterUpload(result) {
     Auth.cacheProfile(result.user);
-    applySessionData(getCurrentUser());
+    loadProfileIntoDashboard(getCurrentUser());
   }
 
   async function reanalyzeResume() {
@@ -552,21 +448,16 @@
 
     const token = Auth.getToken();
     try {
-      const apiKey = getGeminiApiKey();
-
       const res = await Auth.sessionFetch("/api/resume/reparse", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(apiKey ? { "x-gemini-key": apiKey } : {})
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({})
       }, token);
 
       const parseResult = await res.json();
       if (token !== Auth.getToken()) return;
       if (!res.ok) return showStatusMessage(parseResult.error || "Could not re-analyze your resume.", true);
-      applyResumeParseResult(parseResult);
+      updateProfileAfterUpload(parseResult);
       showStatusMessage(parseResult.warning || "Updated your profile from " + parseResult.filename + ".", Boolean(parseResult.warning));
     } catch (err) {
       console.warn("Re-analyze error:", err);
@@ -656,19 +547,18 @@
         }
         const formData = new FormData();
         formData.append("resume", file);
-        const apiKey = getGeminiApiKey();
         uploadBtn.disabled = true;
         showStatusMessage("Uploading " + file.name + "…");
         try {
           const response = await Auth.sessionFetch("/api/resume/parse", {
-            method: "POST", headers: apiKey ? { "x-gemini-key": apiKey } : {},
+            method: "POST",
             body: formData
           }, token);
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Upload failed. Please try again.");
           if (!result.resumeId) throw new Error("Your résumé was not saved. Sign in again and retry.");
           if (token !== Auth.getToken()) return;
-          applyResumeParseResult(result);
+          updateProfileAfterUpload(result);
           showStatusMessage("Saved " + file.name + "." + (result.warning ? " " + result.warning : ""), Boolean(result.warning));
         } catch (error) { if (token === Auth.getToken()) showStatusMessage(error.message, true); }
         finally { uploadBtn.disabled = false; fileInput.value = ""; }
@@ -767,27 +657,26 @@
     });
   }
 
-  function bindGeminiControls() {
-    Utils.byId("live-feed-badge")?.addEventListener("click", openGeminiModal);
-    Utils.byId("btn-clear-gemini-key")?.addEventListener("click", clearGeminiKey);
-    Utils.byId("btn-save-gemini-key")?.addEventListener("click", () => {
-      const key = Utils.byId("gemini-key-input")?.value || "";
-      if (key.trim()) saveGeminiKey(key);
-      else Utils.byId("gemini-key-status-msg").textContent = "Enter a key or choose Remove Key.";
-    });
-  }
-
   function bindEvents() {
     bindResumeActions();
     bindProjectForm();
     bindCertificateForm();
     bindNavigation();
-    bindGeminiControls();
     Utils.byId("company-search")?.addEventListener("input", event => renderCompanies(event.target.value));
+    phoneScreen?.addEventListener("change", () => renderCompanies());
+    function changeDrivePage(step) {
+      state.drivePage += step;
+      renderCompanies();
+      const results = Utils.byId("company-list");
+      results.focus({ preventScroll: true });
+      results.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    Utils.byId("previous-drives")?.addEventListener("click", () => changeDrivePage(-1));
+    Utils.byId("next-drives")?.addEventListener("click", () => changeDrivePage(1));
     Utils.byId("btn-sync-drives")?.addEventListener("click", () => fetchLiveOpportunities(true));
 
     document.addEventListener("click", event => {
-      for (const selector of [".asset-stack-brick", ".placement-brick"]) {
+      for (const selector of [".document-list", ".drive-card"]) {
         if (!event.target.closest(selector)) {
           document.querySelectorAll(selector + ".is-expanded").forEach(item => item.classList.remove("is-expanded"));
         }
@@ -803,10 +692,8 @@
       formatCgpa: Utils.formatCgpa,
       renderSkills,
       onSessionChanged(user) {
-        guestKey = "";
-        state.driveSource = null;
-        updateGeminiBadge();
-        applySessionData(user);
+        if (Utils.byId("drive-source")) Utils.byId("drive-source").textContent = "Sample drives";
+        loadProfileIntoDashboard(user);
         window.dispatchEvent(new Event("elevate:profile"));
         if (user) {
           showDashboard();
@@ -818,11 +705,9 @@
       }
     });
     const activeUser = getCurrentUser();
-    applySessionData(activeUser);
+    loadProfileIntoDashboard(activeUser);
     renderAll();
     bindEvents();
-    updateGeminiBadge();
-    checkServerGeminiStatus();
 
     // If an active session exists, take user straight to the workspace
     if (activeUser || location.pathname.startsWith("/dashboard")) {
@@ -853,13 +738,6 @@
     renderProjects: renderProjects,
     showStatusMessage: showStatusMessage,
     fetchLiveOpportunities: fetchLiveOpportunities,
-    fetchFromGeminiApi: fetchLiveOpportunities,
-    openGeminiModal: openGeminiModal,
-    hideGeminiModal: hideGeminiModal,
-    saveGeminiKey: saveGeminiKey,
-    clearGeminiKey: clearGeminiKey,
-    hasGeminiApiKey: hasGeminiApiKey,
-    checkServerGeminiStatus: checkServerGeminiStatus,
     getState: function () { return state; }
   };
 

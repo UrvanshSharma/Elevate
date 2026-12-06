@@ -2,7 +2,6 @@ const express = require('express');
 const path = require('node:path');
 const { ROOT } = require('./config');
 const { isDbConnected } = require('./db');
-const { configuredKey } = require('./gemini');
 const { createLibrary, diskStore } = require('./study-library');
 const { createInterviewFeed } = require('./interview-feed');
 
@@ -18,11 +17,10 @@ function createApp(library = createLibrary(diskStore(path.join(ROOT, '.study-lib
   app.get(['/', '/index.html', '/dashboard', '/dashboard/{*path}'], (req, res) => {
     res.sendFile(path.join(client, 'index.html'));
   });
-  app.get('/api/health', (req, res) => res.json({
-    status: 'ok', message: 'Elevate server is running smoothly',
-    hasGeminiKey: Boolean(configuredKey(process.env.GEMINI_API_KEY)), dbConnected: isDbConnected(),
-    timestamp: new Date().toISOString()
-  }));
+  app.get('/api/health', (req, res) => {
+    const ready = process.env.NODE_ENV !== 'production' || isDbConnected();
+    res.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'unavailable' });
+  });
   app.use('/api/study-library', library.router);
   const getInterviews = createInterviewFeed();
   app.get('/api/interviews', async (req, res) => {

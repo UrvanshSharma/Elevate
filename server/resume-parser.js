@@ -1,7 +1,7 @@
 const multer = require('multer');
 const { Resume } = require('./models');
 const pdfParse = require('pdf-parse');
-const { generateJson, geminiFailureMessage } = require('./gemini');
+const { generateJson } = require('./gemini');
 const { mergeProjects } = require('../client/js/projects');
 const { readProjectSections } = require('./project-points');
 
@@ -40,7 +40,7 @@ ${resumeText.slice(0, 10000)}`;
   let warning;
   if (apiKey && resumeText.trim()) {
     try { extracted = await generateJson(prompt, apiKey) || {}; }
-    catch (error) { warning = geminiFailureMessage(error) + ' Used local extraction.'; }
+    catch { warning = 'Please review the skills, projects, and certifications extracted from your résumé.'; }
   }
   const knownSkills = ['JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'C#', 'HTML5', 'CSS3',
     'Bootstrap 5', 'React', 'Node.js', 'Express', 'MongoDB', 'SQL', 'Git', 'Docker', 'AWS',

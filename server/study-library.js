@@ -5,8 +5,8 @@ const { diskStore, mongoStore } = require('./storage/study-library');
 const { readBounded } = require('./read-response');
 
 const SOURCE = 'https://jeffe.cs.illinois.edu/teaching/algorithms/';
-const DAY = 24 * 60 * 60 * 1000;
-const RETRY = 15 * 60 * 1000;
+const REFRESH_INTERVAL = 24 * 60 * 60 * 1000;
+const RETRY_DELAY = 15 * 60 * 1000;
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 
 function discoverChapters(html) {
@@ -27,7 +27,7 @@ function discoverChapters(html) {
 }
 
 function createLibrary(store, request = fetch) {
-  let pending;
+  let refreshInProgress;
   let failed = false;
   async function refresh() {
     const get = (url, headers) => request(url, { headers, redirect: 'error', signal: AbortSignal.timeout(45000) });
@@ -60,31 +60,31 @@ function createLibrary(store, request = fetch) {
     await store.mark(new Date());
   }
   function sync() {
-    if (!pending) {
-      pending = refresh().then(() => { failed = false; }, error => { failed = true; throw error; })
-        .finally(() => { pending = null; });
+    if (!refreshInProgress) {
+      refreshInProgress = refresh().then(() => { failed = false; }, error => { failed = true; throw error; })
+        .finally(() => { refreshInProgress = null; });
     }
-    return pending;
+    return refreshInProgress;
   }
   function start() {
     let timer, stopped = false;
-    async function tick() {
-      let delay = RETRY;
+    async function checkForUpdates() {
+      let delay = RETRY_DELAY;
       try {
         const last = await store.checked();
-        const due = last ? new Date(last).getTime() + DAY - Date.now() : 0;
+        const due = last ? new Date(last).getTime() + REFRESH_INTERVAL - Date.now() : 0;
         if (due <= 0) await sync();
-        delay = due > 0 ? due : DAY;
+        delay = due > 0 ? due : REFRESH_INTERVAL;
       } catch (error) { console.warn('Study library will retry:', error.message); }
-      if (!stopped) { timer = setTimeout(tick, delay); timer.unref(); }
+      if (!stopped) { timer = setTimeout(checkForUpdates, delay); timer.unref(); }
     }
-    tick();
+    checkForUpdates();
     return () => { stopped = true; clearTimeout(timer); };
   }
   const router = express.Router();
   router.get('/', async (req, res) => {
     const [items, lastSuccess] = await Promise.all([store.list(), store.checked()]);
-    res.set('Cache-Control', 'no-store').json({ lastSuccess: lastSuccess || null, refreshing: Boolean(pending), failed,
+    res.set('Cache-Control', 'no-store').json({ lastSuccess: lastSuccess || null, refreshing: Boolean(refreshInProgress), failed,
       documents: items.sort((a,b) => a.sourceUrl.localeCompare(b.sourceUrl)).map(item => ({
         id: item._id, title: item.title, updatedAt: item.updatedAt, sourceUrl: item.sourceUrl
       }))

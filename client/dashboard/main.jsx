@@ -13,30 +13,61 @@ const pages = [
   ['interviews', 'Interview Hub'], ['library', 'Learning Resources'], ['placements', 'Placement Drives']
 ];
 
-function sectionFor(slug) {
-  return document.getElementById(slug === 'library' ? 'resources' : slug);
+function getPageSection(pageId) {
+  return document.getElementById(pageId === 'library' ? 'resources' : pageId);
 }
 
-function Shell() {
+function PageLayout() {
   const { pathname } = useLocation();
   useLayoutEffect(() => {
     const inDashboard = pathname.startsWith('/dashboard');
     document.getElementById('dashboard-view').style.display = inDashboard ? 'block' : 'none';
     document.getElementById('landing-view').style.display = inDashboard ? 'none' : 'block';
-    const page = pages.find(([slug]) => pathname.split('/')[2] === slug);
+    const page = pages.find(([pageId]) => pathname.split('/')[2] === pageId);
     document.title = page ? page[1] + ' · Elevate' : 'Elevate · Student placement portal';
     if (!inDashboard) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);
   return <Outlet />;
 }
 
+const compactScreen = window.matchMedia('(max-width: 1024px)');
+
+function MobileMenu({ children }) {
+  const dialog = useRef(null);
+  return <>
+    {createPortal(<button type="button" className="dashboard-menu-button" aria-label="Open dashboard sections"
+      aria-haspopup="dialog" aria-controls="sections-menu" onClick={() => dialog.current.showModal()}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18" />
+      </svg>
+    </button>, document.getElementById('dashboard-menu-slot'))}
+    {createPortal(<dialog ref={dialog} id="sections-menu" aria-labelledby="menu-heading"
+      onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
+      <div className="sections-menu-content">
+        <header><h2 id="menu-heading" className="sidebar-title">Placement Studio</h2>
+          <button type="button" aria-label="Close dashboard sections" onClick={() => dialog.current.close()}>×</button>
+        </header>
+        <nav className="sidebar-nav" aria-label="Dashboard navigation"
+          onClick={event => { if (event.target.closest('a')) dialog.current.close(); }}>{children}</nav>
+      </div>
+    </dialog>, document.body)}
+  </>;
+}
+
 function Dashboard() {
   const location = useLocation();
-  const slug = location.pathname.split('/')[2];
+  const pageId = location.pathname.split('/')[2];
+  const [compact, setCompact] = useState(compactScreen.matches);
   const firstVisit = useRef(true);
   const [visibleSection, setVisibleSection] = useState('profile');
   const [profile, setProfile] = useState(() => window.ElevateAuth.getCurrentUser());
   const [draft, setDraft] = useState(null);
+  useLayoutEffect(() => {
+    const update = () => setCompact(compactScreen.matches);
+    compactScreen.addEventListener('change', update);
+    update();
+    return () => compactScreen.removeEventListener('change', update);
+  }, []);
   useEffect(() => {
     const refresh = () => setProfile(window.ElevateAuth.getCurrentUser());
     refresh();
@@ -47,42 +78,42 @@ function Dashboard() {
   useEffect(() => { setDraft(null); }, [owner]);
 
   useEffect(() => {
-    const section = sectionFor(slug);
+    const section = getPageSection(pageId);
     if (!section) return;
-    const showFromTop = firstVisit.current && slug === 'profile';
+    const isFirstProfileVisit = firstVisit.current && pageId === 'profile';
     firstVisit.current = false;
-    if (showFromTop) {
+    if (isFirstProfileVisit) {
       window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
 
     section.focus({ preventScroll: true });
-    const align = () => section.scrollIntoView({ behavior: 'instant', block: 'start' });
-    align();
+    const scrollToSection = () => section.scrollIntoView({ behavior: 'instant', block: 'start' });
+    scrollToSection();
     // Keep the destination in view while earlier sections load, until the reader scrolls away.
-    const layout = new ResizeObserver(align);
-    layout.observe(section.closest('.platform-layout-grid'));
-    const input = new AbortController();
+    const sectionObserver = new ResizeObserver(scrollToSection);
+    sectionObserver.observe(section.closest('.platform-layout-grid'));
+    const scrollListeners = new AbortController();
     const stop = () => {
-      layout.disconnect();
-      input.abort();
+      sectionObserver.disconnect();
+      scrollListeners.abort();
     };
     for (const event of ['wheel', 'pointerdown', 'touchstart', 'keydown']) {
-      window.addEventListener(event, stop, { passive: true, signal: input.signal });
+      window.addEventListener(event, stop, { passive: true, signal: scrollListeners.signal });
     }
     return stop;
-  }, [location.key, slug]);
+  }, [location.key, pageId]);
 
   useEffect(() => {
-    if (slug === 'resume' || !sectionFor(slug)) return;
+    if (pageId === 'resume' || !getPageSection(pageId)) return;
     const sections = pages.filter(([id]) => id !== 'resume')
-      .map(([id]) => [id, sectionFor(id)]);
+      .map(([id]) => [id, getPageSection(id)]);
     const update = () => {
       const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
-      const header = document.getElementById('topbar').getBoundingClientRect();
+      const headerBottom = document.getElementById('topbar').getBoundingClientRect().bottom;
       let current = 'profile';
       for (const [id, section] of sections) {
-        if (section && section.getBoundingClientRect().top <= header.bottom + 24) current = id;
+        if (section && section.getBoundingClientRect().top <= headerBottom + 24) current = id;
       }
       setVisibleSection(atBottom ? 'placements' : current);
     };
@@ -97,15 +128,16 @@ function Dashboard() {
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };
-  }, [slug]);
+  }, [pageId]);
 
-  const active = slug === 'resume' ? 'resume' : visibleSection;
+  const active = pageId === 'resume' ? pageId : visibleSection;
+  const links = pages.map(([id, label]) =>
+    <Link key={id} to={'/dashboard/' + id} aria-current={active === id ? 'location' : undefined}
+      className={'nav-link-custom' + (active === id ? ' active' : '')}>{label}</Link>
+  );
   return <>
-    {slug !== 'resume' && createPortal(<InterviewFeed />, document.getElementById('interview-list'))}
-    {createPortal(pages.map(([slug, label]) =>
-      <Link key={slug} to={'/dashboard/' + slug} aria-current={active === slug ? 'location' : undefined}
-        className={'nav-link-custom' + (active === slug ? ' active' : '')}><span>{label}</span></Link>
-    ), document.getElementById('dashboard-nav'))}
+    {pageId !== 'resume' && createPortal(<InterviewFeed />, document.getElementById('interview-list'))}
+    {compact ? <MobileMenu>{links}</MobileMenu> : createPortal(links, document.getElementById('dashboard-nav'))}
     {createPortal(<Link to="/dashboard/resume" className="btn btn-primary btn-sm">Build Resume</Link>,
       document.getElementById('resume-builder-action'))}
     <Outlet context={{ profile, draft: draft?.owner === owner ? draft.value : null,
@@ -113,7 +145,7 @@ function Dashboard() {
   </>;
 }
 
-const router = createBrowserRouter([{ element: <Shell />, children: [
+const router = createBrowserRouter([{ element: <PageLayout />, children: [
   { path: '/', element: null }, { path: '/index.html', element: null },
   { path: '/dashboard', element: <Dashboard />, children: [
     { index: true, element: <Navigate replace to="profile" /> },

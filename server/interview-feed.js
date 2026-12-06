@@ -27,30 +27,30 @@ function readExperiences(html) {
 }
 
 function createInterviewFeed(request = fetch, now = Date.now) {
-  let snapshot = { experiences: [], lastSuccess: null, stale: true };
-  let nextCheck = 0;
-  let pending;
+  let cachedFeed = { experiences: [], lastSuccess: null, stale: true };
+  let nextRefreshAt = 0;
+  let refreshInProgress;
 
   async function refresh() {
     try {
       const response = await request(ARCHIVE, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
       const html = await readBounded(response, 2_000_000);
       const experiences = readExperiences(html.toString('utf8'));
-      snapshot = { experiences, lastSuccess: new Date(now()).toISOString(), stale: false };
-      nextCheck = now() + REFRESH_MS;
+      cachedFeed = { experiences, lastSuccess: new Date(now()).toISOString(), stale: false };
+      nextRefreshAt = now() + REFRESH_MS;
     } catch (error) {
-      snapshot = { ...snapshot, stale: true };
-      nextCheck = now() + RETRY_MS;
+      cachedFeed = { ...cachedFeed, stale: true };
+      nextRefreshAt = now() + RETRY_MS;
       console.warn('Interview archive refresh failed:', error.message);
     }
-    return snapshot;
+    return cachedFeed;
   }
 
   return function getFeed() {
-    if (now() >= nextCheck && !pending) {
-      pending = refresh().finally(() => { pending = null; });
+    if (now() >= nextRefreshAt && !refreshInProgress) {
+      refreshInProgress = refresh().finally(() => { refreshInProgress = null; });
     }
-    return pending || snapshot;
+    return refreshInProgress || cachedFeed;
   };
 }
 

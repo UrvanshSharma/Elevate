@@ -46,14 +46,9 @@
     const safeName = (name || "").trim();
     if (!safeName) return "ST";
 
-    const nameParts = safeName.split(/\s+/).filter(Boolean);
-    if (nameParts.length >= 2) {
-      return (nameParts[0][0] + nameParts[1][0]).toUpperCase();
-    }
-    if (nameParts.length === 1 && nameParts[0].length >= 1) {
-      return nameParts[0].slice(0, 2).toUpperCase();
-    }
-    return "ST";
+    const [first, second] = safeName.split(/\s+/);
+    if (!second) return first.slice(0, 2).toUpperCase();
+    return (first[0] + second[0]).toUpperCase();
   }
 
   // Safe getElementById helper

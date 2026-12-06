@@ -1,9 +1,9 @@
 const router = require('express').Router();
-const { getApiKey, generateJson, geminiFailureMessage } = require('../gemini');
+const { getApiKey, generateJson } = require('../gemini');
 const { optionalAuth } = require('../middleware/auth');
 
 // Prompt for live 2026 campus placement drive searches
-function getGeminiSearchPrompt() {
+function getDrivePrompt() {
   return `You are an AI career and placement intelligence engine for Indian engineering college students (2026 batch).
 Generate a curated list of 10 to 15 genuine, realistic software engineering campus placement drives, graduate engineer trainee (GET) roles, and software internships in India for candidates graduating in 2026.
 
@@ -25,7 +25,7 @@ Return ONLY a valid JSON array of objects. No markdown backticks, no comments, n
 }
 
 // Mock drives shown when Gemini is offline or key is missing
-const STATIC_OFFLINE_DRIVES = [
+const SAMPLE_DRIVES = [
   {
     companyName: 'Acme Innovations',
     role: 'Junior Web Developer',
@@ -60,23 +60,21 @@ const STATIC_OFFLINE_DRIVES = [
 
 // Fetch 2026 placement drives via Gemini AI or return offline mock
 router.get('/drives/live', optionalAuth, async (req, res) => {
-  const apiKey = await getApiKey(req);
-  let warning;
+  const apiKey = req.user ? getApiKey() : '';
   if (apiKey) {
     for (const model of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
       try {
-        const drives = await generateJson(getGeminiSearchPrompt(), apiKey, { model, timeout: 12000 });
+        const drives = await generateJson(getDrivePrompt(), apiKey, { model, timeout: 12000 });
         if (Array.isArray(drives)) {
           const results = drives.filter(drive => typeof drive?.companyName === 'string' && typeof drive.role === 'string');
           if (results.length) return res.json({ status: 'ok', source: 'gemini', drives: results });
         }
       } catch (error) {
-        warning = geminiFailureMessage(error);
         if (error.invalidKey || [401, 403, 429].includes(error.status)) break;
       }
     }
   }
-  return res.json({ status: 'ok', source: 'offline', drives: STATIC_OFFLINE_DRIVES, ...(warning && { warning }) });
+  return res.json({ status: 'ok', source: 'offline', drives: SAMPLE_DRIVES });
 });
 
 module.exports = router;

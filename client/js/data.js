@@ -23,7 +23,6 @@
       id: "user_101",
       name: "Aarav Sharma",
       email: "aarav@elevate.edu",
-      password: "password123",
       rollNumber: "2024CS101",
       branch: "Computer Science & Engineering",
       graduationYear: 2026,

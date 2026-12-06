@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="css/logo.png" />
   <!-- Bootstrap 5 CSS CDN -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <!-- Custom Application CSS (Dark Editorial Design System) -->
+  <!-- Portal stylesheet -->
   <link rel="stylesheet" href="css/styles.css" />
   <!-- StrokeText Component CSS (React Bits Port) -->
   <link rel="stylesheet" href="css/stroke-text.css" />
@@ -21,6 +21,7 @@
 
   <!-- ===== TOP NAVIGATION BAR ===== -->
   <header id="topbar">
+    <div id="dashboard-menu-slot"></div>
     <!-- Left Brand Lockup -->
     <a href="javascript:void(0)" id="topbar-brand-link" class="topbar-brand" aria-label="Elevate Home">
       <img src="css/logo.png" alt="Elevate Logo" class="brand-mark-img" />
@@ -66,12 +67,6 @@
               style="font-family:var(--font-mono); font-size:0.7rem;">Roll No:</span>
             <span id="menu-roll" class="badge"
               style="background:var(--accent-lime-subtle); color:var(--accent-lime); border:1px solid var(--border-lime); font-family:var(--font-mono);"></span>
-          </div>
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <span class="small text-uppercase text-secondary fw-semibold"
-              style="font-family:var(--font-mono); font-size:0.7rem;">Gemini AI:</span>
-            <span id="menu-gemini-status" class="badge"
-              style="background:rgba(255,92,92,0.15); color:#ff5c5c; border:1px solid rgba(255,92,92,0.3); font-family:var(--font-mono); font-size:0.68rem;">OFFLINE</span>
           </div>
           <button id="logout-btn" type="button" class="btn btn-outline-danger btn-sm w-100 fw-bold rounded-pill">
             Sign Out
@@ -121,7 +116,7 @@
         </div>
       </div>
 
-      <!-- Lower Right Floating Overview Boxes (Diagonal & Floating Constellation) -->
+      <!-- Landing page feature cards -->
       <div class="hero-floating-corner" id="overview">
         <div class="floating-header-pill">
           <span class="status-pulse-dot"></span>
@@ -179,10 +174,10 @@
           <div class="platform-main-col">
             <!-- Student Profile Section (Now the top section of dashboard) -->
             <section id="profile" tabindex="-1" class="elevate-card mb-4">
-              <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+              <div class="profile-summary d-flex justify-content-between align-items-start flex-wrap gap-3">
                 <div>
                   <span class="section-kicker">Student Profile</span>
-                  <h2 id="student-name" class="section-heading-editorial mt-1 mb-1">Aarav Sharma</h2>
+                  <h2 id="student-name" class="section-title mt-1 mb-1">Aarav Sharma</h2>
                   <p id="student-meta" class="text-secondary small mb-0" style="font-family:var(--font-mono);">B.Tech in
                     Computer Science &amp; Engineering | Graduating 2026</p>
                 </div>
@@ -194,20 +189,21 @@
 
               <p id="student-goal" hidden class="mt-4 text-secondary" style="font-size:0.95rem; line-height:1.6;"></p>
 
-              <div class="mt-4">
+              <div class="profile-skills mt-4">
                 <span class="small fw-bold text-uppercase text-secondary tracking-wider"
                   style="font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.1em;">Technical Skills</span>
                 <div id="student-skills" class="d-flex flex-wrap gap-1 mt-3"></div>
+                <button type="button" id="skills-toggle" aria-controls="student-skills" aria-expanded="false" hidden></button>
               </div>
             </section>
 
             <!-- Resume & Certificates Section -->
             <section id="assets" tabindex="-1" class="elevate-card mb-4">
-              <h2 class="section-heading-editorial">Resumes &amp; Certificates</h2>
+              <h2 class="section-title">Resumes &amp; Certificates</h2>
 
               <div class="row g-4">
                 <div class="col-md-6">
-                  <div class="nested-subcard">
+                  <div class="detail-card">
                     <div>
                       <h5 class="fw-bold mb-2 text-white"
                         style="font-family:var(--font-display); font-size:1.35rem; text-transform:uppercase;">Resume
@@ -220,7 +216,7 @@
                           class="btn btn-primary btn-sm fw-bold rounded-pill">Upload New Version</button>
                         <button id="btn-reanalyze-resume" type="button"
                           class="btn btn-outline-primary btn-sm fw-bold rounded-pill"
-                          title="Extract skills, projects, and certifications. Uses Gemini when configured.">Re-analyze resume</button>
+                          title="Extract skills, projects, and certifications.">Re-analyze resume</button>
                         <button id="download-resume" type="button"
                           class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary">Download
                           Active Resume</button>
@@ -233,7 +229,7 @@
                 </div>
 
                 <div class="col-md-6">
-                  <div class="nested-subcard">
+                  <div class="detail-card">
                     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
                       <div>
                         <h5 class="fw-bold mb-1 text-white"
@@ -247,7 +243,7 @@
                     </div>
 
                     <!-- Collapsible Form to Type In New Certification -->
-                    <form id="add-cert-form" class="d-none nested-subcard p-3 mb-3"
+                    <form id="add-cert-form" class="d-none detail-card p-3 mb-3"
                       style="background:var(--bg-canvas); border:1px solid var(--border-subtle);">
                       <div class="mb-2">
                         <label class="form-label small text-secondary mb-1" for="cert-input-title"
@@ -286,11 +282,11 @@
             <!-- Project Portfolio Section -->
             <section id="portfolio" tabindex="-1" class="elevate-card mb-4">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h2 class="section-heading-editorial mb-0">Featured Projects</h2>
+                <h2 class="section-title mb-0">Featured Projects</h2>
                 <button type="button" id="btn-toggle-add-project" aria-controls="add-project-form" aria-expanded="false"
                   class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary">+ Add Project</button>
               </div>
-              <form id="add-project-form" class="nested-subcard p-3 mb-3" hidden>
+              <form id="add-project-form" class="detail-card p-3 mb-3" hidden>
                 <fieldset class="row g-2">
                   <div class="col-12">
                     <label for="project-name" class="form-label small">Project name</label>
@@ -323,7 +319,7 @@
 
             <!-- Interview Hub Section -->
             <section id="interviews" tabindex="-1" class="elevate-card mb-4">
-              <h2 class="section-heading-editorial">Peer Interview Experiences</h2>
+              <h2 class="section-title">Peer Interview Experiences</h2>
               <div id="interview-list" class="workspace-page"></div>
             </section>
 
@@ -331,26 +327,20 @@
 
             <!-- Placement Drives Section -->
             <section id="placements" tabindex="-1" class="elevate-card">
-              <!-- Top Row: Section Kicker & Live AI Status Badge -->
-              <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
-                <button type="button" id="live-feed-badge" class="badge-live-gemini badge-offline cursor-pointer" title="Gemini AI Status — Click to configure API Key" >
-                  <span class="live-dot-offline"></span> GEMINI API OFFLINE
-                </button>
-              </div>
-
+              <p id="drive-source" class="workspace-muted mb-2" role="status">Sample drives</p>
               <!-- Main Row: Section Heading & Interactive Search / Sync Bar -->
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-                <h2 class="section-heading-editorial mb-0">Placement Drives &amp; Eligibility</h2>
-                <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h2 class="section-title mb-0">Placement Drives &amp; Eligibility</h2>
+                <div class="drive-tools d-flex align-items-center gap-2 flex-wrap">
                   <div class="search-input-wrapper position-relative">
                     <svg class="search-icon-inside" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <circle cx="11" cy="11" r="8"></circle>
                       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <input type="search" id="company-search" class="search-input-editorial"
+                    <input type="search" id="company-search" class="drive-search"
                       placeholder="Search company or role..." aria-label="Search company drives or roles" />
                   </div>
-                  <button type="button" id="btn-sync-drives" class="btn-sync-editorial" title="Refresh placement suggestions">
+                  <button type="button" id="btn-sync-drives" class="refresh-drives-button" aria-label="Refresh drives" title="Refresh placement suggestions">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
@@ -362,7 +352,12 @@
                   </button>
                 </div>
               </div>
-              <div id="company-list" class="placement-brick-grid"></div>
+              <div id="company-list" class="drive-grid" tabindex="-1"></div>
+              <nav id="drive-pager" class="results-pager" aria-label="Placement drive pages" hidden>
+                <button type="button" id="previous-drives" aria-controls="company-list">Previous</button>
+                <span id="drive-page-number" aria-live="polite"></span>
+                <button type="button" id="next-drives" aria-controls="company-list">Next</button>
+              </nav>
             </section>
           </div>
         </div>
@@ -401,7 +396,7 @@
               <form id="login-form">
                 <div class="mb-3">
                   <label class="form-label" for="login-email">Student Email</label>
-                  <input type="email" id="login-email" class="form-control" required placeholder="aarav@elevate.edu" />
+                  <input type="email" id="login-email" class="form-control" required autocomplete="username" placeholder="name@example.com" />
                   <div id="login-email-status" class="small mt-1 d-none"></div>
                 </div>
                 <div class="mb-3">
@@ -418,12 +413,12 @@
                 <div class="mb-2">
                   <label class="form-label" for="signup-name">Full Name</label>
                   <input type="text" id="signup-name" class="form-control form-control-sm" required
-                    placeholder="Aarav Sharma" />
+                    autocomplete="name" />
                 </div>
                 <div class="mb-2">
                   <label class="form-label" for="signup-email">Student Email</label>
                   <input type="email" id="signup-email" class="form-control form-control-sm" required
-                    placeholder="aarav@elevate.edu" />
+                    autocomplete="email" placeholder="name@example.com" />
                   <div id="signup-email-status" class="small mt-1 d-none"></div>
                 </div>
                 <div class="row g-2 mb-2">
@@ -459,7 +454,7 @@
                   <input type="password" id="signup-password" class="form-control form-control-sm" required
                     minlength="8" pattern="(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}"
                     title="Minimum 8 characters with 1 uppercase letter, 1 number, and 1 special character."
-                    placeholder="Password123!" />
+                    autocomplete="new-password" />
                   <div class="form-text small">Use at least 8 characters with 1 uppercase letter, 1 number, and 1
                     special character.</div>
                 </div>
@@ -467,11 +462,6 @@
                   <label class="form-label" for="signup-resume">Upload résumé (optional)</label>
                   <input type="file" id="signup-resume" accept=".pdf,.txt,.doc,.docx" class="form-control form-control-sm" />
                   <div class="form-text small" style="font-size:0.75rem;">PDF and TXT support text extraction. Word files can be stored and downloaded.</div>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label" for="signup-gemini-key">Gemini API Key (Optional)</label>
-                  <input type="password" id="signup-gemini-key" class="form-control form-control-sm"
-                    autocomplete="off" />
                 </div>
                 <button type="submit" id="signup-submit-btn" class="btn btn-primary w-100 py-2">Create Student Account</button>
               </form>
@@ -482,48 +472,17 @@
     </div>
   </div>
 
-  <!-- ======================================================================
-         GEMINI API KEY MODAL
-         ====================================================================== -->
-  <div class="modal fade" id="gemini-key-modal" tabindex="-1" aria-hidden="true" aria-labelledby="gemini-key-title">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="gemini-key-title">Google Gemini API Key</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="if(!window.bootstrap) ElevateApp.hideGeminiModal()"></button>
-        </div>
-        <div class="modal-body p-4">
-          <p class="small text-secondary mb-3" style="line-height:1.5;">
-            Gemini suggests placement drives and extracts details from resumes.
-          </p>
-          <div class="mb-3">
-            <label class="form-label" for="gemini-key-input">Your Gemini API Key</label>
-            <input type="password" id="gemini-key-input" class="form-control" placeholder="AIzaSy..." />
-            <div class="form-text small mt-1">
-              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--accent-lime);">Get a key from Google AI Studio ↗</a>
-            </div>
-          </div>
-          <div id="gemini-key-status-msg" class="small mb-3" style="font-family:var(--font-mono);"></div>
-          <div class="d-flex gap-2">
-            <button type="button" id="btn-save-gemini-key" class="btn btn-primary btn-sm rounded-pill fw-bold flex-grow-1">Save Key</button>
-            <button type="button" id="btn-clear-gemini-key" class="btn btn-outline-danger btn-sm rounded-pill fw-bold">Remove Key</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Bootstrap 5 JS Bundle CDN -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/bootstrap.bundle.min.js"></script>
 
-  <!-- GSAP Kinetic Animation Engine & Plugins -->
+  <!-- Heading animation scripts -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 
   <!-- StrokeText Component Module (React Bits) -->
   <script src="js/stroke-text.js"></script>
 
-  <!-- Elevate Application Modular Architecture -->
+  <!-- Load shared data and helpers before the dashboard -->
   <script src="js/data.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/projects.js"></script>

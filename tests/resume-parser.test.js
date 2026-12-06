@@ -15,7 +15,8 @@ test('a Gemini key rejection preserves local extraction and explains the fallbac
   }, { status: 400 }));
   const result = await extractResumeData('Skills: Python', 'student.txt', 'example-test-key');
   assert.deepEqual(result.skills, ['Python']);
-  assert.match(result.warning, /Gemini rejected the API key/);
+  assert.match(result.warning, /review the skills/i);
+  assert.doesNotMatch(result.warning, /gemini|api key/i);
 });
 
 test('offline parsing preserves explicitly listed credentials and punctuation in skill names', async () => {

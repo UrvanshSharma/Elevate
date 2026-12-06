@@ -8,34 +8,14 @@
   const USERS_STORAGE_KEY = Data.STORAGE_KEYS.USERS;
   const CURRENT_USER_KEY = Data.STORAGE_KEYS.CURRENT_USER;
   const TOKEN_KEY = "elevate_token";
-  let serverHasGeminiKey = false;
-
-  function updateGeminiStatusDisplay() {
-    const menuGemini = Utils.byId("menu-gemini-status");
-    if (!menuGemini) return;
-    const user = currentUser;
-    const hasKey = Boolean(user?.hasGeminiKey) || Boolean(serverHasGeminiKey);
-    if (hasKey) {
-      menuGemini.textContent = "KEY SET";
-      menuGemini.style.background = "rgba(16,185,129,0.15)";
-      menuGemini.style.color = "#10b981";
-      menuGemini.style.borderColor = "rgba(16,185,129,0.3)";
-    } else {
-      menuGemini.textContent = "OFFLINE";
-      menuGemini.style.background = "rgba(255,92,92,0.15)";
-      menuGemini.style.color = "#ff5c5c";
-      menuGemini.style.borderColor = "rgba(255,92,92,0.3)";
-    }
-  }
-
   let sessionToken = null;
-  function storedToken() {
+  function readSavedToken() {
     if (typeof localStorage === "undefined") return null;
     return localStorage.getItem(TOKEN_KEY);
   }
 
   function getToken() {
-    return sessionToken === storedToken() ? sessionToken : null;
+    return sessionToken === readSavedToken() ? sessionToken : null;
   }
 
   function setToken(token) {
@@ -96,7 +76,7 @@
   };
   let currentUser = null;
 
-  function getUsersFromStorage() {
+  function readSavedUsers() {
     if (typeof localStorage === "undefined") return [];
     try {
       const users = JSON.parse(localStorage.getItem(USERS_STORAGE_KEY) || "[]");
@@ -113,7 +93,7 @@
     } catch { return []; }
   }
 
-  function getCurrentUserFromStorage() {
+  function readSavedProfile() {
     if (typeof localStorage === "undefined") return null;
 
     const data = localStorage.getItem(CURRENT_USER_KEY);
@@ -121,11 +101,11 @@
 
     try {
       const user = JSON.parse(data);
-      if (!getToken()) { setCurrentUserInStorage(null); return null; }
+      if (!getToken()) { writeSavedProfile(null); return null; }
       if (user && (Object.hasOwn(user, "password") || Object.hasOwn(user, "geminiApiKey"))) {
         delete user.password;
         delete user.geminiApiKey;
-        setCurrentUserInStorage(user);
+        writeSavedProfile(user);
       }
       return user;
     } catch (error) {
@@ -133,7 +113,7 @@
     }
   }
 
-  function setCurrentUserInStorage(user) {
+  function writeSavedProfile(user) {
     if (typeof localStorage === "undefined") return;
 
     if (user) {
@@ -229,7 +209,6 @@
 
     renderCareerGoal(user);
 
-    updateGeminiStatusDisplay();
 
     if (Array.isArray(user.skills) && typeof config.renderSkills === "function") {
       config.renderSkills(user.skills);
@@ -259,7 +238,6 @@
     if (authOut) authOut.style.display = "block";
     if (authIn) authIn.style.display = "none";
 
-    updateGeminiStatusDisplay();
 
     if (studentName) studentName.textContent = defaultStudent.name;
     if (studentMeta) studentMeta.textContent = defaultStudent.branch + " | Graduating " + defaultStudent.year;
@@ -351,9 +329,10 @@
     modal.style.display = "none";
   }
 
-  function setAuthenticatedUser(user) {
+  function finishSignIn(user, token) {
+    if (token) setToken(token);
     currentUser = user;
-    setCurrentUserInStorage(user);
+    writeSavedProfile(user);
     updateAuthUI();
     setAuthAlert("", false);
     hideAuthModal();
@@ -391,7 +370,7 @@
       return;
     }
 
-    // Attempt MongoDB authentication endpoint first
+    // The server verifies the password and issues a session token.
     if (typeof fetch === "function") {
       try {
         const res = await fetch("/api/auth/login", {
@@ -402,15 +381,14 @@
         const data = await res.json();
 
         if (res.ok && data.status === "ok") {
-          if (data.token) setToken(data.token);
-          setAuthenticatedUser(data.user);
+          finishSignIn(data.user, data.token);
           return;
         } else {
           setAuthAlert(data.error || "Incorrect email or password. Please try again.", true);
           return;
         }
       } catch (err) {
-        console.warn("Backend auth failed, falling back to local storage:", err);
+        console.warn("Could not reach the sign-in endpoint:", err);
         setAuthAlert("Unable to reach the server. Please check your network connection.", true);
         return;
       }
@@ -433,7 +411,6 @@
     const passwordInput = Utils.byId(ids.signupPassword);
     const resumeInput = Utils.byId(ids.signupResume);
     const submitBtn = Utils.byId(ids.signupSubmitBtn);
-    const geminiKeyInput = Utils.byId("signup-gemini-key");
 
     if (!nameInput || !emailInput || !passwordInput) {
       return;
@@ -445,7 +422,6 @@
     const cgpa = cgpaInput ? cgpaInput.value : "";
     const branch = branchInput ? branchInput.value.trim() : "";
     const password = passwordInput.value;
-    const geminiKey = geminiKeyInput && geminiKeyInput.value ? geminiKeyInput.value.trim() : "";
 
     let graduationYear = 2026;
     if (yearInput && yearInput.value.trim()) {
@@ -489,9 +465,6 @@
         formData.append("graduationYear", graduationYear);
         formData.append("cgpa", cgpa || "8.5");
         formData.append("careerGoal", careerGoal);
-        if (geminiKey) {
-          formData.append("geminiApiKey", geminiKey);
-        }
         if (resumeFile) {
           formData.append("resume", resumeFile);
         }
@@ -503,8 +476,7 @@
         const data = await res.json();
 
         if (res.ok && data.status === "ok") {
-          if (data.token) setToken(data.token);
-          setAuthenticatedUser(data.user);
+          finishSignIn(data.user, data.token);
           return;
         } else {
           setAuthAlert(data.error || "Failed to create account.", true);
@@ -527,7 +499,7 @@
   function clearSession() {
     currentUser = null;
     setToken(null);
-    setCurrentUserInStorage(null);
+    writeSavedProfile(null);
     closeProfileDropdown();
     updateAuthUI();
 
@@ -551,20 +523,10 @@
     if (response.status === 401 && token && token === getToken()) {
       const email = currentUser?.email;
       clearSession();
-      const promptSignIn = () => {
-        if (getToken()) return;
-        openAuthModal("#login-panel");
-        if (email) Utils.byId(ids.loginEmail).value = email;
-        Utils.byId(ids.loginPassword).value = "";
-        setAuthAlert("Your Elevate session expired. Sign in again to continue.", true);
-      };
-      const keyModal = Utils.byId("gemini-key-modal");
-      if (keyModal.classList.contains("show")) {
-        Utils.byId("gemini-key-input").value = "";
-        if (root.bootstrap?.Modal) keyModal.addEventListener("hidden.bs.modal", promptSignIn, { once: true });
-        root.ElevateApp.hideGeminiModal();
-        if (!root.bootstrap?.Modal) promptSignIn();
-      } else promptSignIn();
+      openAuthModal("#login-panel");
+      if (email) Utils.byId(ids.loginEmail).value = email;
+      Utils.byId(ids.loginPassword).value = "";
+      setAuthAlert("Your Elevate session expired. Sign in again to continue.", true);
     }
     return response;
   }
@@ -660,35 +622,34 @@
       config = Object.assign({}, config, options);
     }
     bindEvents();
-    sessionToken = storedToken();
+    sessionToken = readSavedToken();
     window.addEventListener("storage", event => {
       if (event.storageArea !== localStorage || (event.key !== TOKEN_KEY && event.key !== null)) return;
-      const nextToken = storedToken();
+      const nextToken = readSavedToken();
       if (nextToken === sessionToken) return;
       if (nextToken) location.reload();
       else location.replace("/");
     });
-    getUsersFromStorage();
-    currentUser = getCurrentUserFromStorage();
+    readSavedUsers();
+    currentUser = readSavedProfile();
     updateAuthUI();
 
     // Verify and refresh session from MongoDB using stored JWT token
     const token = getToken();
-    const cachedAtRequest = currentUser;
+    const profileBeforeRefresh = currentUser;
     if (token && typeof fetch === "function") {
       try {
         const res = await sessionFetch("/api/auth/me", {}, token);
         if (token !== getToken()) return;
         if (res.ok) {
           const data = await res.json();
-          if (token !== getToken() || currentUser !== cachedAtRequest) return;
+          if (token !== getToken() || currentUser !== profileBeforeRefresh) return;
           if (data && data.user) {
             currentUser = currentUser?.email === data.user.email ? { ...currentUser, ...data.user } : data.user;
-            if (currentUser.hasGeminiKey) {
-              localStorage.removeItem("elevate_gemini_api_key_" + currentUser.email.toLowerCase());
-              localStorage.removeItem("elevate_gemini_api_key");
-            }
-            setCurrentUserInStorage(currentUser);
+            delete currentUser.hasGeminiKey;
+            localStorage.removeItem("elevate_gemini_api_key_" + currentUser.email.toLowerCase());
+            localStorage.removeItem("elevate_gemini_api_key");
+            writeSavedProfile(currentUser);
             updateAuthUI();
             if (typeof config.onSessionChanged === "function") {
               config.onSessionChanged(currentUser);
@@ -706,7 +667,7 @@
     if (!getToken() || !currentUser || user.email !== currentUser.email) return;
     if (user.updatedAt && currentUser.updatedAt && user.updatedAt < currentUser.updatedAt) return;
     currentUser = { ...user };
-    setCurrentUserInStorage(currentUser);
+    writeSavedProfile(currentUser);
     updateAuthUI();
     window.dispatchEvent(new Event("elevate:profile"));
   }
@@ -733,7 +694,7 @@
     getCurrentUser: function() { return currentUser; },
     getToken: getToken,
     sessionFetch,
-    getUsers: getUsersFromStorage,
+    getUsers: readSavedUsers,
     updateUser: patch => saveProfile("/api/auth/profile", "PUT", patch),
     addProject: project => saveProfile("/api/auth/profile/projects", "POST", project),
     addCertificate: certificate => saveProfile("/api/auth/profile/certificates", "POST", certificate),
@@ -741,15 +702,7 @@
     updateAuthUI: updateAuthUI,
     openAuthModal: openAuthModal,
     hideAuthModal: hideAuthModal,
-    logout: handleLogout,
-    updateGeminiStatus: function(connected) {
-      serverHasGeminiKey = Boolean(connected);
-      updateGeminiStatusDisplay();
-    },
-    isGeminiConnected: function() {
-      const user = currentUser;
-      return Boolean(user?.hasGeminiKey) || Boolean(serverHasGeminiKey);
-    }
+    logout: handleLogout
   };
 
   root.ElevateAuth = ElevateAuth;

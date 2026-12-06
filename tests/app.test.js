@@ -110,13 +110,13 @@ describe("ElevateData Schema & Seed Integrity", () => {
     assert.ok(Data.STORAGE_KEYS.CURRENT_USER);
   });
 
-  it("should contain default demo student user with valid credentials", () => {
+  it("provides a guest demo profile without a password", () => {
     assert.ok(Array.isArray(Data.DEFAULT_USERS));
     assert.ok(Data.DEFAULT_USERS.length > 0);
 
     const demoUser = Data.DEFAULT_USERS[0];
     assert.equal(demoUser.email, "aarav@elevate.edu");
-    assert.ok(demoUser.password);
+    assert.equal(demoUser.password, undefined);
     assert.ok(demoUser.name);
     assert.ok(demoUser.rollNumber);
     assert.ok(typeof demoUser.cgpa === "number");
@@ -253,8 +253,7 @@ describe("Node.js & Express.js Server Integrity", () => {
     const res = await fetch(`${base}/api/health`);
     assert.equal(res.status, 200);
     const data = await res.json();
-    assert.equal(data.status, "ok");
-    assert.ok(data.message);
+    assert.deepEqual(data, { status: "ok" });
   });
 
   it("should return 400 when /api/resume/parse is called without a file", async () => {
@@ -309,12 +308,11 @@ describe("Node.js & Express.js Server Integrity", () => {
     assert.ok(data.drives[0].role);
   });
 
-  it("should report hasGeminiKey on /api/health when environment variable is present", async () => {
-    const res = await fetch(`${base}/api/health`);
-    assert.equal(res.status, 200);
-    const data = await res.json();
-    assert.equal(data.status, "ok");
-    assert.equal(typeof data.hasGeminiKey, "boolean");
+  it("keeps personal-key configuration out of the public app", async () => {
+    const html = await (await fetch(`${base}/dashboard/profile`)).text();
+    assert.doesNotMatch(html, /menu-gemini-status|signup-gemini-key|gemini-key-modal|Gemini API/i);
+    const response = await fetch(`${base}/api/user/gemini-key`, { method: "POST" });
+    assert.equal(response.status, 404);
   });
 });
 
@@ -369,7 +367,7 @@ describe("MongoDB Database, Models & Password Security", () => {
     assert.equal(safeObj.email, "priya@elevate.edu");
     assert.equal(safeObj.password, undefined);
     assert.equal(safeObj.geminiApiKey, undefined);
-    assert.equal(safeObj.hasGeminiKey, true);
+    assert.equal(safeObj.hasGeminiKey, undefined);
     assert.equal(safeObj.__v, undefined);
   });
 
@@ -529,6 +527,20 @@ describe("Authentication & User API Endpoints", () => {
     assert.equal(data.status, "ok");
     assert.ok(data.token);
     assert.equal(data.user.email, "aarav@elevate.edu");
+  });
+
+  it("disables the local demo login and reports unavailable storage in production", async t => {
+    const env = process.env.NODE_ENV;
+    t.after(() => { process.env.NODE_ENV = env; });
+    process.env.NODE_ENV = "production";
+    const login = await fetch(`${base}/api/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "aarav@elevate.edu", password: "password123" })
+    });
+    assert.equal(login.status, 401);
+    const health = await fetch(`${base}/api/health`);
+    assert.equal(health.status, 503);
+    assert.deepEqual(await health.json(), { status: "unavailable" });
   });
 
   it("should provide authenticated user profile via GET /api/auth/me", async () => {
