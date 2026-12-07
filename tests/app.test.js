@@ -296,16 +296,19 @@ describe("Node.js & Express.js Server Integrity", () => {
     assert.equal(res.status, 404);
   });
 
-  it("should return offline static mock drives (2-3 companies) when no Gemini API key is provided", async () => {
-    const res = await fetch(`${base}/api/drives/live`, { headers: { "x-gemini-key": "none" } });
+  it("serves published jobs to a guest without a Gemini key", async t => {
+    const request = globalThis.fetch;
+    t.mock.method(globalThis, "fetch", (url, options) => String(url).startsWith("https://boards-api.greenhouse.io/")
+      ? Response.json({ jobs: [{ title: "Software Engineer, New Grad", location: { name: "India" },
+          absolute_url: "https://example.org/jobs/123" }] }) : request(url, options));
+    const res = await fetch(`${base}/api/drives/live`);
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.status, "ok");
     assert.ok(Array.isArray(data.drives));
-    assert.ok(data.drives.length >= 2 && data.drives.length <= 3);
-    assert.equal(data.source, "offline");
-    assert.ok(data.drives[0].companyName);
-    assert.ok(data.drives[0].role);
+    assert.equal(data.drives.length, 1);
+    assert.equal(data.source, "employers");
+    assert.equal(data.drives[0].applyUrl, "https://example.org/jobs/123");
   });
 
   it("keeps personal-key configuration out of the public app", async () => {

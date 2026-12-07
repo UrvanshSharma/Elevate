@@ -4,6 +4,7 @@ const pdfParse = require('pdf-parse');
 const { generateJson } = require('./gemini');
 const { mergeProjects } = require('../client/js/projects');
 const { readProjectSections } = require('./project-points');
+const { readCertificates, mergeCertificates } = require('./certificates');
 
 const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -26,7 +27,7 @@ Analyze this resume text and return ONLY a valid JSON object with:
    - "stack": Array of technologies used
    - "status": "Completed" or "Active"
 3. "certifications": Array of credential objects with:
-   - "title": Course or certification name
+   - "title": Exact course or certification title as printed, including prefixes such as "Microsoft Certified:"
    - "issuer": Platform or organization (e.g. "Microsoft", "Coursera", "Forage", "freeCodeCamp")
    - "tag": Domain tag (e.g. "Cloud", "AI/ML", "Web Dev", "Data Analytics")
    - "issueDate": Issue date as written, if given
@@ -52,34 +53,8 @@ ${resumeText.slice(0, 10000)}`;
     return new RegExp('(?<![\\w+#])' + literal + '(?![\\w+#])', 'i').test(resumeText);
   });
   const projects = readProjectSections(resumeText, Array.isArray(extracted.projects) ? extracted.projects : []);
-  const certifications = (Array.isArray(extracted.certifications) ? extracted.certifications : [])
-    .filter(c => typeof (c?.title || c?.name) === 'string')
-    .map(c => ({ title: c.title || c.name, issuer: c.issuer || '', tag: c.tag || '', issueDate: c.issueDate || '' }));
-  if (!certifications.length) certifications.push(...readCertificates(resumeText));
+  const certifications = mergeCertificates(readCertificates(resumeText), extracted.certifications);
   return { status: 'ok', filename: originalName, skills, projects: mergeProjects(projects), certifications, ...(warning && { warning }) };
-}
-
-function readCertificates(text) {
-  const heading = /^(certificates?|certifications?)$/i;
-  const fields = { issuer: 'issuer', 'issued by': 'issuer', domain: 'tag', tag: 'tag', 'issue date': 'issueDate' };
-  const entries = [];
-  let entry;
-  for (const line of text.split(/\r?\n/)) {
-    const match = line.trim().match(/^([^:]+):\s*(.+)$/);
-    if (!match) { entry = null; continue; }
-    const label = match[1].trim().toLowerCase();
-    const value = match[2].trim();
-    if (heading.test(label)) {
-      entry = { title: value, issuer: '', tag: '', issueDate: '' };
-      entries.push(entry);
-    } else if (entry && Object.hasOwn(fields, label)) {
-      const field = fields[label];
-      entry[field] = value;
-    } else {
-      entry = null;
-    }
-  }
-  return entries;
 }
 
 async function readUpload(file, apiKey, userId) {

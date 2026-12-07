@@ -71,19 +71,9 @@
     const pager = Utils.byId("drive-pager");
     if (pager) pager.hidden = true;
 
-    const isReal = Boolean(getCurrentUser());
     const companies = state.data.companies || [];
-
-    // If real student has no drives loaded yet and query is empty
-    if (isReal && companies.length === 0 && !state.searchQuery) {
-      container.innerHTML = `
-        <div class="detail-card p-4 text-center my-3 w-100">
-          <p class="text-secondary small mb-3">No placement drives available.</p>
-          <div class="d-flex justify-content-center gap-2 flex-wrap">
-            <button type="button" class="btn btn-sm btn-primary rounded-pill fw-bold" onclick="ElevateApp.fetchLiveOpportunities(true)">Search Again ↻</button>
-          </div>
-        </div>
-      `;
+    if (!companies.length) {
+      container.replaceChildren();
       return;
     }
 
@@ -91,7 +81,7 @@
     for (let i = 0; i < companies.length; i++) {
       const comp = companies[i];
       const compName = comp.companyName || comp.name || "";
-      const fullText = (compName + " " + (comp.role || "") + " " + (comp.eligibility || "")).toLowerCase();
+      const fullText = [compName, comp.role, comp.eligibility, comp.location].join(" ").toLowerCase();
       if (fullText.includes(state.searchQuery)) {
         filtered.push(comp);
       }
@@ -121,8 +111,7 @@
       const salaryText = c.salary || "";
 
       let applyButtonHtml = "";
-      const sample = c.isDemo || c.isSampleMock || c.applyUrl === "#sample-demo";
-      if (!sample && typeof c.applyUrl === "string" && /^https?:\/\//i.test(c.applyUrl)) {
+      if (typeof c.applyUrl === "string" && /^https:\/\//i.test(c.applyUrl)) {
         applyButtonHtml = `<a href="${Utils.escapeHtml(c.applyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary d-inline-flex align-items-center gap-1" title="Open direct application link">Apply Directly ↗</a>`;
       }
 
@@ -133,13 +122,14 @@
             <div class="company-logo-box" aria-label="${Utils.escapeHtml(companyName)} logo">
               <span class="company-logo-initials">${Utils.escapeHtml(initials)}</span>
             </div>
-            <span class="item-status-badge">${Utils.escapeHtml(c.status || "Open Drive")}</span>
+            ${c.status ? `<span class="item-status-badge">${Utils.escapeHtml(c.status)}</span>` : ""}
           </div>
 
           <!-- Company and role -->
           <div class="drive-summary">
             <h5 class="drive-company mb-1">${Utils.escapeHtml(companyName)}</h5>
-            <p class="drive-role mb-2">${Utils.escapeHtml(c.role || "Software Role")}</p>
+            <p class="drive-role mb-2">${Utils.escapeHtml(c.role)}</p>
+            ${c.location ? `<p class="workspace-muted mb-2">${Utils.escapeHtml(c.location)}</p>` : ""}
             ${salaryText ? `
             <div class="drive-salary mb-2 d-inline-flex align-items-center gap-1" title="Package / Stipend">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
@@ -151,7 +141,7 @@
             ` : ''}
             <div class="drive-more-hint d-flex align-items-center gap-2">
               <span class="hint-dot"></span>
-              <span>Hover for eligibility &amp; apply &darr;</span>
+              <span>Details &amp; application &darr;</span>
             </div>
             <button type="button" class="drive-toggle" aria-label="Details for ${Utils.escapeHtml(companyName)}"
               aria-controls="drive-details-${i}" aria-expanded="false">Details</button>
@@ -166,20 +156,20 @@
               <p class="drive-detail-value drive-salary-highlight mb-0">${Utils.escapeHtml(salaryText)}</p>
             </div>
             ` : ''}
-            <div class="drive-detail-group mb-2">
+            ${c.eligibility ? `<div class="drive-detail-group mb-2">
               <span class="drive-detail-label">ELIGIBILITY &amp; TECH STACK</span>
-              <p class="drive-detail-value mb-0">${Utils.escapeHtml(c.eligibility || "Eligible for 2026 Batch")}</p>
-            </div>
-            <div class="drive-detail-group mb-3">
+              <p class="drive-detail-value mb-0">${Utils.escapeHtml(c.eligibility)}</p>
+            </div>` : ""}
+            ${c.deadline ? `<div class="drive-detail-group mb-3">
               <span class="drive-detail-label">APPLICATION DEADLINE</span>
               <div class="drive-deadline d-flex align-items-center gap-1">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                   <circle cx="12" cy="12" r="10"/>
                   <polyline points="12 6 12 12 16 14"/>
                 </svg>
-                <span>${Utils.escapeHtml(c.deadline || "Open Drive")}</span>
+                <span>${Utils.escapeHtml(c.deadline)}</span>
               </div>
-            </div>
+            </div>` : ""}
             <div class="drive-action">
               ${applyButtonHtml}
             </div>
@@ -213,32 +203,42 @@
 
   }
 
-  // Sample drives used when Gemini API is offline
-  const SAMPLE_DRIVES = (Data.SEED_DATA?.companies || []).map(company => ({ ...company, isSampleMock: true }));
+  let driveSession;
   let driveRequest = 0;
 
   // Fetch live placement drives from server
-  async function fetchLiveOpportunities() {
-    const request = ++driveRequest;
+  async function fetchLiveOpportunities(force = false) {
     const token = Auth.getToken();
+    if (!force && driveSession === token) return;
+    driveSession = token;
+    const request = ++driveRequest;
     const badge = Utils.byId("drive-source");
     if (badge) badge.textContent = "Checking placement drives…";
-    let companies = SAMPLE_DRIVES;
-    let source = "offline";
     try {
       const response = await Auth.sessionFetch("/api/drives/live", {}, token);
-      if (response.ok) {
-        const payload = await response.json();
-        if (Array.isArray(payload.drives) && payload.drives.length) {
-          companies = payload.drives;
-          source = payload.source;
-        }
+      const payload = await response.json();
+      if (request !== driveRequest || token !== Auth.getToken()) return;
+      if (!response.ok || !Array.isArray(payload.drives)) throw new Error("Drive feed unavailable");
+      state.data.companies = payload.drives;
+      const suggestions = Utils.byId("drive-search-suggestions");
+      if (suggestions) {
+        suggestions.hidden = !payload.searchSuggestions;
+        if (payload.searchSuggestions) {
+          suggestions.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https://www.gstatic.com; base-uri 'none'; form-action 'none'">` + payload.searchSuggestions;
+        } else suggestions.removeAttribute("srcdoc");
       }
-    } catch { /* The bundled sample remains available offline. */ }
-    if (request !== driveRequest || token !== Auth.getToken()) return;
-    state.data.companies = companies.slice();
-    renderCompanies();
-    if (badge) badge.textContent = source === "gemini" ? "Suggested drives · Confirm details with the employer." : "Sample drives";
+      if (!payload.drives.length) badge.textContent = payload.partial
+        ? "No openings found on the available boards. Some employers could not be refreshed."
+        : "No matching openings are currently listed.";
+      else if (payload.partial) badge.textContent = "Some employer listings could not be refreshed.";
+      else badge.textContent = payload.source === "gemini" ? "Openings from Google Search" : "Openings from employer job boards";
+      renderCompanies();
+    } catch {
+      if (request !== driveRequest || token !== Auth.getToken()) return;
+      driveSession = undefined;
+      badge.textContent = state.data.companies.length
+        ? "Couldn’t refresh. Showing the previous listings." : "Couldn’t load placement drives. Try refreshing.";
+    }
     return state.data.companies;
   }
 
@@ -429,6 +429,7 @@
   function showDashboard() {
     if (!location.pathname.startsWith("/dashboard")) goToPage("/dashboard/profile");
     renderAll();
+    fetchLiveOpportunities();
   }
 
   function showLanding() {
@@ -692,15 +693,13 @@
       formatCgpa: Utils.formatCgpa,
       renderSkills,
       onSessionChanged(user) {
-        if (Utils.byId("drive-source")) Utils.byId("drive-source").textContent = "Sample drives";
         loadProfileIntoDashboard(user);
         window.dispatchEvent(new Event("elevate:profile"));
         if (user) {
           showDashboard();
-          fetchLiveOpportunities();
         } else {
-          state.data.companies = Data.SEED_DATA.companies.slice();
-          renderCompanies();
+          driveSession = undefined;
+          if (location.pathname.startsWith("/dashboard")) fetchLiveOpportunities();
         }
       }
     });

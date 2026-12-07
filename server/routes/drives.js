@@ -1,80 +1,54 @@
 const router = require('express').Router();
-const { getApiKey, generateJson } = require('../gemini');
 const { optionalAuth } = require('../middleware/auth');
+const { getApiKey, getAccountApiKey, generateJson } = require('../gemini');
+const { createPlacementFeed } = require('../placement-feed');
 
-// Prompt for live 2026 campus placement drive searches
-function getDrivePrompt() {
-  return `You are an AI career and placement intelligence engine for Indian engineering college students (2026 batch).
-Generate a curated list of 10 to 15 genuine, realistic software engineering campus placement drives, graduate engineer trainee (GET) roles, and software internships in India for candidates graduating in 2026.
+const employerListings = createPlacementFeed();
+let recentSearch;
+let pendingSearch;
+let failedSearch;
 
-Include a diverse mix of:
-- Major IT Services firms (e.g. TCS NQT, Infosys SP/DSE, Wipro Turbo, Cognizant GenC Next, Accenture ASE/FSE, Capgemini, LTIMindtree)
-- Product & Tech Giants (e.g. Amazon WOW / SDE Intern, Microsoft, Google, Cisco, Oracle)
-- High-growth Indian tech & SaaS companies (e.g. Zoho, Swiggy, Zomato, PhonePe, Razorpay)
-
-For each opportunity provide strictly these 7 keys in each object:
-1. "companyName": Exact name of the employer
-2. "role": Job title (e.g. "Graduate Engineer Trainee - Software", "Associate Software Engineer", "SDE Intern (2026)")
-3. "eligibility": Requirements for 2026 graduates (degree, branches, CGPA / percentage cutoffs)
-4. "salary": CTC or monthly stipend (e.g. "INR 4.5 - 7.5 LPA", "INR 35,000 / month")
-5. "deadline": Target application deadline (e.g. "Nov 30, 2026", "Dec 15, 2026", or "Rolling / Ongoing")
-6. "status": "Open Drive" or "Shortlisting"
-7. "applyUrl": Official career site or application link (e.g. "https://www.tcs.com/careers", "https://careers.infosys.com")
-
-Return ONLY a valid JSON array of objects. No markdown backticks, no comments, no intro text.`;
+async function searchDrives(key) {
+  const today = new Date().toISOString().slice(0, 10);
+  const prompt = `Use Google Search to find up to 12 currently open campus hiring drives, software internships and graduate
+engineering jobs in India as of ${today}. Use the employer's current posting or application page for each result.
+Return ONLY a JSON array, with companyName, role, location, eligibility, salary, deadline, status, applyUrl.
+Copy the actual application URL. Include the graduation batch only if listed. Leave unpublished details empty.
+Exclude closed roles and general careers homepages. If there are no matching openings return [].`;
+  let response;
+  try {
+    response = await generateJson(prompt, key, { model: 'gemini-flash-latest', search: true, timeout: 30000 });
+  } catch (error) {
+    if (![404, 429, 503].includes(error.status)) throw error;
+    response = await generateJson(prompt, key, { search: true, timeout: 15000 });
+  }
+  const { result, searchSuggestions } = response;
+  if (!Array.isArray(result)) throw new Error('Unexpected job search response');
+  const drives = result.filter(job => typeof job?.companyName === 'string' && job.companyName.trim() &&
+    typeof job.role === 'string' && job.role.trim() && typeof job.applyUrl === 'string' && /^https:\/\//i.test(job.applyUrl));
+  if (!drives.length) return null;
+  return { status: 'ok', source: 'gemini', drives, searchSuggestions };
 }
 
-// Mock drives shown when Gemini is offline or key is missing
-const SAMPLE_DRIVES = [
-  {
-    companyName: 'Acme Innovations',
-    role: 'Junior Web Developer',
-    eligibility: 'B.Tech/B.E. (2026 batch)',
-    salary: 'INR 4.5–6 LPA',
-    deadline: 'Not applicable',
-    status: 'Sample drive',
-    applyUrl: '#sample-demo',
-    isSampleMock: true
-  },
-  {
-    companyName: 'NovaSphere Labs',
-    role: 'Software Engineering Intern',
-    eligibility: '2026 graduates',
-    salary: 'INR 20,000 per month',
-    deadline: 'Not applicable',
-    status: 'Sample drive',
-    applyUrl: '#sample-demo',
-    isSampleMock: true
-  },
-  {
-    companyName: 'Apex Digital Systems',
-    role: 'QA Automation Associate',
-    eligibility: 'All engineering branches (2026 batch)',
-    salary: 'INR 3.6–4.8 LPA',
-    deadline: 'Not applicable',
-    status: 'Sample drive',
-    applyUrl: '#sample-demo',
-    isSampleMock: true
-  }
-];
+// The search is for public Indian placement listings and contains no profile data.
+async function getSearchResults(key, owner) {
+  if (recentSearch && recentSearch.until > Date.now()) return recentSearch.result;
+  if (failedSearch?.owner === owner && failedSearch.until > Date.now()) return null;
+  pendingSearch ??= searchDrives(key).then(result => {
+    if (result) recentSearch = { result, until: Date.now() + 5 * 60000 };
+    return result;
+  }).catch(error => {
+    failedSearch = { owner, until: Date.now() + 60000 };
+    console.warn('Placement search unavailable:', error.status || error.name);
+    return null;
+  }).finally(() => { pendingSearch = null; });
+  return pendingSearch;
+}
 
-// Fetch 2026 placement drives via Gemini AI or return offline mock
 router.get('/drives/live', optionalAuth, async (req, res) => {
-  const apiKey = req.user ? getApiKey() : '';
-  if (apiKey) {
-    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
-      try {
-        const drives = await generateJson(getDrivePrompt(), apiKey, { model, timeout: 12000 });
-        if (Array.isArray(drives)) {
-          const results = drives.filter(drive => typeof drive?.companyName === 'string' && typeof drive.role === 'string');
-          if (results.length) return res.json({ status: 'ok', source: 'gemini', drives: results });
-        }
-      } catch (error) {
-        if (error.invalidKey || [401, 403, 429].includes(error.status)) break;
-      }
-    }
-  }
-  return res.json({ status: 'ok', source: 'offline', drives: SAMPLE_DRIVES });
+  const key = req.user && await getAccountApiKey(req.user.id);
+  const result = (key && await getSearchResults(key, getApiKey() ? 'service' : req.user.id)) || await employerListings();
+  res.set('Cache-Control', 'no-store').status(result.status === 'ok' ? 200 : 503).json(result);
 });
 
 module.exports = router;

@@ -1,6 +1,25 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { extractResumeData, extractTextFromBuffer } = require('../server/resume-parser');
+const { mergeCertificates } = require('../server/certificates');
+
+test('keeps a whole PDF certification section even when Gemini returns partial metadata', async t => {
+  const resume = ['PROJECTS', 'Weather app | Python', '• Track city forecasts.',
+    'CERTIFICATIONS', '• Vendor Certified: Fundamentals • Neural Networks and', 'Deep Learning',
+    '• Analytics Simulation — Forage', 'EDUCATION', 'BE Computer Science'].join('\n');
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ candidates: [{ content: { parts: [
+    { thought: true, text: 'thinking' },
+    { text: JSON.stringify({ certifications: [{ title: 'Analytics Simulation', issuer: 'Forage', tag: 'Data' }] }) }
+  ] } }] }));
+  const local = (await extractResumeData(resume, 'resume.pdf', '')).certifications;
+  const assisted = (await extractResumeData(resume, 'resume.pdf', 'test-key')).certifications;
+  const titles = ['Vendor Certified: Fundamentals', 'Neural Networks and Deep Learning', 'Analytics Simulation'];
+  assert.deepEqual(local.map(item => item.title), titles);
+  assert.deepEqual(assisted.map(item => item.title), titles);
+  assert.equal(assisted[2].issuer, 'Forage');
+  assert.equal(assisted[2].tag, 'Data');
+  assert.deepEqual(mergeCertificates(local, assisted, local), assisted);
+});
 
 test('an offline résumé parse leaves missing sections empty', async () => {
   const result = await extractResumeData('Student of history and literature.', 'profile.txt', '');

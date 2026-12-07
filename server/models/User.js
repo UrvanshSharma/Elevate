@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const { mergeProjects } = require('../../client/js/projects');
+const { mergeCertificates } = require('../certificates');
 
 const ProjectSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
@@ -108,13 +109,15 @@ UserSchema.statics.fromRegistration = function({ name, email, password, rollNumb
 };
 
 // An upload, re-analysis and a manual addition can touch the same profile concurrently.
-UserSchema.statics.addProfileProjects = async function(userId, additions, update = {}) {
+UserSchema.statics.addProfileProjects = async function(userId, additions, update = {}, certificates = []) {
   for (;;) {
-    const current = await this.findById(userId).select('projects __v').lean();
+    const current = await this.findById(userId).select('projects certificates __v').lean();
     if (!current) return null;
     const projects = mergeProjects([...(current.projects || []), ...additions]);
+    const fields = { ...update.$set, projects };
+    if (certificates.length) fields.certificates = mergeCertificates(current.certificates, certificates);
     const user = await this.findOneAndUpdate({ _id: userId, __v: current.__v ?? null }, {
-      ...update, $set: { ...update.$set, projects }, $inc: { __v: 1 }
+      ...update, $set: fields, $inc: { __v: 1 }
     }, { returnDocument: 'after', runValidators: true });
     if (user) return user;
   }

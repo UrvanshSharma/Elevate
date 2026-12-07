@@ -211,7 +211,7 @@ router.post('/auth/profile/certificates', requireAuth, async (req, res) => {
   // Prepend only if this entry is new, so parallel submissions and retries preserve the list.
   const updated = await User.findOneAndUpdate(
     { _id: req.user.id, certificates: { $not: { $elemMatch: certificate } } },
-    { $push: { certificates: { $each: [certificate], $position: 0 } } },
+    { $push: { certificates: { $each: [certificate], $position: 0 } }, $inc: { __v: 1 } },
     { returnDocument: 'after', runValidators: true }
   );
   const user = updated || await User.findById(req.user.id);

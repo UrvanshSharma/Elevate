@@ -84,19 +84,7 @@
         status: "Completed"
       }
     ],
-    companies: [
-      {
-        companyName: "Elevate Tech",
-        name: "Elevate Tech",
-        role: "Software Engineering Trainee",
-        eligibility: "B.Tech/BE (2026 Batch), DSA, Web Development, Problem Solving",
-        salary: "₹12 LPA",
-        deadline: "Dec 31, 2026",
-        status: "Sample drive",
-        applyUrl: "#demo-profile",
-        isDemo: true
-      }
-    ],
+    companies: [],
     defaultStudent: {
       name: "Aarav Sharma",
       branch: "B.Tech in Computer Science & Engineering",

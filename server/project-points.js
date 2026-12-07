@@ -102,4 +102,4 @@ function readProjectSections(text, hints = []) {
   return projects;
 }
 
-module.exports = { readProjectSections };
+module.exports = { readProjectSections, sectionTitle, projectsHeading, bullet };
