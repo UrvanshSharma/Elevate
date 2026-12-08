@@ -12,10 +12,11 @@ function getSavedProjects(entries) {
 function getSavedCertificates(entries) {
   const saved = new Map();
   for (const entry of entries || []) {
-    const name = entry.name || entry.title;
+    const item = typeof entry === 'string' ? { title: entry } : entry;
+    const name = item?.name || item?.title;
     if (!name) continue;
-    const fields = { name, details: entry.issuer || '', tag: entry.tag || '', issueDate: entry.issueDate || '' };
-    const id = entry._id || JSON.stringify(fields);
+    const fields = { name, details: item.issuer || '', tag: item.tag || '', issueDate: item.issueDate || '' };
+    const id = item._id || JSON.stringify(fields);
     saved.set(id, { id, ...fields });
   }
   return [...saved.values()];
@@ -72,13 +73,15 @@ function ResumeEntries({ type, saved, items, onChange }) {
     else if (included) onChange([...items, { ...entry }]);
   }
   return <fieldset data-preview-target={'preview-' + type}><legend>{title}</legend>
-    {saved.length > 0 && <fieldset className="saved-entries"><legend>Include saved {title.toLowerCase()}</legend>
-      {saved.map(entry => <label key={entry.id} className="ws-check">
+    <fieldset className="saved-entries"><legend>Include saved {title.toLowerCase()}</legend>
+      {saved.length > 0 ? saved.map(entry => <label key={entry.id} className="ws-check">
         <input type="checkbox" checked={items.some(item => item.id === entry.id && item.included !== false)}
           onChange={event => select(entry, event.target.checked)} />
         {entry.name}{!project && entry.details && ' · ' + entry.details}
-      </label>)}
-    </fieldset>}
+      </label>) : (
+        <p className="workspace-muted">No saved {title.toLowerCase()} in Elevate yet.</p>
+      )}
+    </fieldset>
     {items.filter(item => item.included !== false).map(item => <div className="ws-entry" key={item.id}
       data-preview-target={entryAnchor(type, item.id)}>
       <Field label={project ? 'Project name' : 'Certificate title'} value={item.name} onChange={v => change(item.id, 'name', v)} />
@@ -121,8 +124,8 @@ function entryAnchor(type, id) {
 }
 
 export function ResumeBuilder() {
-  const { profile, draft, saveDraft } = useOutletContext();
-  const initial = useMemo(() => createResumeDraft(profile), [profile]);
+  const { profile, profileVersion, draft, saveDraft } = useOutletContext();
+  const initial = useMemo(() => createResumeDraft(profile), [profile, profileVersion]);
   const value = draft || initial;
   const resume = buildResumeContent(value);
   const [downloading, setDownloading] = useState(false);

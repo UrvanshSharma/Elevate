@@ -215,7 +215,7 @@
     const badge = Utils.byId("drive-source");
     if (badge) badge.textContent = "Checking placement drives…";
     try {
-      const response = await Auth.sessionFetch("/api/drives/live", {}, token);
+      const response = await Auth.sessionFetch(force ? "/api/drives/live?refresh=1" : "/api/drives/live", {}, token);
       const payload = await response.json();
       if (request !== driveRequest || token !== Auth.getToken()) return;
       if (!response.ok || !Array.isArray(payload.drives)) throw new Error("Drive feed unavailable");
@@ -510,6 +510,7 @@
           state.data.projects = user.projects;
         } else {
           state.data.projects = mergeProjects([...state.data.projects, project]);
+          window.dispatchEvent(new Event("elevate:profile"));
         }
         renderProjects();
         toggle.disabled = false;
@@ -639,6 +640,7 @@
         }
       } else {
         state.data.certificates.unshift(certificate);
+        window.dispatchEvent(new Event("elevate:profile"));
       }
       renderCertificates();
       resetForm();

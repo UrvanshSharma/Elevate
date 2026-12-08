@@ -61,6 +61,7 @@ function Dashboard() {
   const firstVisit = useRef(true);
   const [visibleSection, setVisibleSection] = useState('profile');
   const [profile, setProfile] = useState(() => window.ElevateAuth.getCurrentUser());
+  const [profileVersion, setProfileVersion] = useState(0);
   const [draft, setDraft] = useState(null);
   useLayoutEffect(() => {
     const update = () => setCompact(compactScreen.matches);
@@ -69,7 +70,10 @@ function Dashboard() {
     return () => compactScreen.removeEventListener('change', update);
   }, []);
   useEffect(() => {
-    const refresh = () => setProfile(window.ElevateAuth.getCurrentUser());
+    const refresh = () => {
+      setProfile(window.ElevateAuth.getCurrentUser());
+      setProfileVersion(version => version + 1);
+    };
     refresh();
     window.addEventListener('elevate:profile', refresh);
     return () => window.removeEventListener('elevate:profile', refresh);
@@ -140,7 +144,7 @@ function Dashboard() {
     {compact ? <MobileMenu>{links}</MobileMenu> : createPortal(links, document.getElementById('dashboard-nav'))}
     {createPortal(<Link to="/dashboard/resume" className="btn btn-primary btn-sm">Build Resume</Link>,
       document.getElementById('resume-builder-action'))}
-    <Outlet context={{ profile, draft: draft?.owner === owner ? draft.value : null,
+    <Outlet context={{ profile, profileVersion, draft: draft?.owner === owner ? draft.value : null,
       saveDraft: value => setDraft({ owner, value }) }} />
   </>;
 }

@@ -13,6 +13,36 @@ async function getAccountApiKey(userId) {
   return account?.geminiApiKey?.trim() || '';
 }
 
+function extractJsonBlock(raw) {
+  const trimmed = raw.trim();
+  const unfenced = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  try { return JSON.parse(unfenced); } catch {}
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fencedMatch) {
+    try { return JSON.parse(fencedMatch[1].trim()); } catch {}
+  }
+  const start = trimmed.search(/[\[{]/);
+  if (start >= 0) {
+    const open = trimmed[start];
+    const close = open === '[' ? ']' : '}';
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\' && inString) { escaped = true; continue; }
+      if (ch === '"') { inString = !inString; continue; }
+      if (inString) continue;
+      if (ch === open) depth++;
+      else if (ch === close && --depth === 0) {
+        return JSON.parse(trimmed.slice(start, i + 1));
+      }
+    }
+  }
+  return JSON.parse(unfenced);
+}
+
 async function generateJson(prompt, apiKey, { model = 'gemini-3.5-flash-lite', timeout = 30000, search = false } = {}) {
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
     method: 'POST',
@@ -31,12 +61,13 @@ async function generateJson(prompt, apiKey, { model = 'gemini-3.5-flash-lite', t
   const data = await response.json();
   const candidate = data.candidates?.[0];
   const raw = (candidate?.content?.parts || []).filter(part => !part.thought).map(part => part.text || '').join('').trim();
-  const result = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, ''));
+  const result = extractJsonBlock(raw);
   if (!search) return result;
-  if (!candidate.groundingMetadata?.groundingChunks?.some(chunk => chunk.web?.uri)) {
+  if ((!Array.isArray(result) || result.length > 0) &&
+      !candidate?.groundingMetadata?.groundingChunks?.some(chunk => chunk.web?.uri)) {
     throw new Error('The job search returned no web sources.');
   }
-  return { result, searchSuggestions: candidate.groundingMetadata.searchEntryPoint?.renderedContent || '' };
+  return { result, searchSuggestions: candidate?.groundingMetadata?.searchEntryPoint?.renderedContent || '' };
 }
 
-module.exports = { getApiKey, getAccountApiKey, generateJson };
+module.exports = { getApiKey, getAccountApiKey, generateJson, extractJsonBlock };
