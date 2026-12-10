@@ -7,7 +7,7 @@
      WARM PAPER × TOMATO RED × DEEP PLUM DESIGN TOKENS
      ========================================================================= */
   --palette-warm-paper: #F4EEE4;
-  --palette-tomato-red: #DF493C;
+  --palette-tomato-red: #2563EB;
   --palette-deep-plum: #281C2A;
   --palette-muted-lavender: #BBA6B7;
   --palette-white: #FFFFFF;
@@ -23,14 +23,14 @@
   --bg-glass: rgba(244, 238, 228, 0.92);
 
   /* Primary Accent: Tomato Red */
-  --accent-lime: #DF493C;
-  --accent-lime-dim: #C93B30;
-  --accent-lime-glow: rgba(223, 73, 60, 0.22);
-  --accent-lime-subtle: rgba(223, 73, 60, 0.08);
+  --accent-lime: #2563EB;
+  --accent-lime-dim: #1D4ED8;
+  --accent-lime-glow: rgba(37, 99, 235, 0.22);
+  --accent-lime-subtle: rgba(37, 99, 235, 0.08);
 
   /* Secondary Accents: Muted Lavender */
   --accent-cyan: #BBA6B7;
-  --accent-emerald: #DF493C;
+  --accent-emerald: #2563EB;
   --accent-purple: #BBA6B7;
 
   /* Typography Colors */
@@ -42,7 +42,7 @@
   /* Structural Borders */
   --border-subtle: #E5DED4;
   --border-medium: #E5DED4;
-  --border-lime: rgba(223, 73, 60, 0.3);
+  --border-lime: rgba(37, 99, 235, 0.3);
 
   /* Font Families */
   --font-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -52,7 +52,7 @@
   /* Elevation Shadows */
   --shadow-subtle: 0 4px 20px rgba(40, 28, 42, 0.05);
   --shadow-elevated: 0 16px 40px rgba(40, 28, 42, 0.08);
-  --shadow-lime: 0 4px 18px rgba(223, 73, 60, 0.25);
+  --shadow-lime: 0 4px 18px rgba(37, 99, 235, 0.25);
 }
 
 /* ==========================================================================
