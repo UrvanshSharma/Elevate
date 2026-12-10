@@ -3,7 +3,7 @@ const { Resume } = require('./models');
 const pdfParse = require('pdf-parse');
 const { generateJson } = require('./gemini');
 const { mergeProjects } = require('../client/js/projects');
-const { readProjectSections } = require('./project-points');
+const { readProjectSections, projectsHeading, sectionTitle, bullet } = require('./project-points');
 const { readCertificates, mergeCertificates } = require('./certificates');
 
 const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 10 * 1024 * 1024 } });
@@ -17,7 +17,28 @@ async function extractTextFromBuffer(buffer, filename = '', mimetype = '') {
   return '';
 }
 
-// Parse skills, projects, and certifications using Gemini AI (with keyword fallback)
+function readSkillsSection(text) {
+  const skills = [];
+  let inSkills = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().replace(bullet, '');
+    if (!line) continue;
+    const colon = line.indexOf(':');
+    const label = (colon < 0 ? line : line.slice(0, colon)).trim();
+    if (/^(?:(?:technical|professional|core|key|relevant)\s+)?skills$/i.test(label)) {
+      inSkills = true;
+    } else if (projectsHeading.test(label) || (!/^(?:languages|technologies)$/i.test(label) &&
+        label.split(/\s+(?:&|and)\s+/i).every(part => sectionTitle.test(part) || projectsHeading.test(part)))) {
+      inSkills = false;
+    }
+    if (!inSkills || (colon < 0 && /skills$/i.test(label))) continue;
+    const values = line.slice(colon + 1).split(/[,;|•▪\uf0b7]/u);
+    skills.push(...values.map(value => value.trim()).filter(Boolean));
+  }
+  return skills;
+}
+
+// Read printed skills first. Gemini and project stacks can add skills elsewhere in the résumé.
 async function extractResumeData(resumeText, originalName, apiKey) {
   const prompt = `You are an AI resume parser for a student placement portal.
 Analyze this resume text and return ONLY a valid JSON object with:
@@ -48,11 +69,22 @@ ${resumeText.slice(0, 10000)}`;
     'Azure', 'REST APIs', 'Machine Learning', 'Deep Learning'];
   const strings = values => Array.isArray(values) ? values.filter(value => typeof value === 'string' && value.trim()) : [];
   const aiSkills = strings(extracted.skills);
-  const skills = aiSkills.length ? aiSkills : knownSkills.filter(skill => {
+  const keywords = knownSkills.filter(skill => {
     const literal = skill.replace(/[.+]/g, '\\$&');
     return new RegExp('(?<![\\w+#])' + literal + '(?![\\w+#])', 'i').test(resumeText);
   });
   const projects = readProjectSections(resumeText, Array.isArray(extracted.projects) ? extracted.projects : []);
+  const skills = [];
+  const seen = new Set();
+  const listed = [...readSkillsSection(resumeText), ...projects.flatMap(project => project.stack), ...aiSkills];
+  for (const value of [...listed, ...keywords]) {
+    const skill = value.trim();
+    const key = skill.toLowerCase().replace(/^express\.js$/, 'express');
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      skills.push(skill);
+    }
+  }
   const certifications = mergeCertificates(readCertificates(resumeText), extracted.certifications);
   return { status: 'ok', filename: originalName, skills, projects: mergeProjects(projects), certifications, ...(warning && { warning }) };
 }

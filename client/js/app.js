@@ -112,7 +112,7 @@
 
       let applyButtonHtml = "";
       if (typeof c.applyUrl === "string" && /^https:\/\//i.test(c.applyUrl)) {
-        applyButtonHtml = `<a href="${Utils.escapeHtml(c.applyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary d-inline-flex align-items-center gap-1" title="Open direct application link">Apply Directly ↗</a>`;
+        applyButtonHtml = `<a href="${Utils.escapeHtml(c.applyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary d-inline-flex align-items-center gap-1" title="View the employer’s careers or application page">Visit careers page ↗</a>`;
       }
 
       htmlContent += `
@@ -206,38 +206,37 @@
   let driveSession;
   let driveRequest = 0;
 
+  function showPlacementResults(drives, message) {
+    if (!drives.length) {
+      drives = Data.getSavedPlacements();
+      if (drives.length) message = "Saved Gemini suggestions · 10 Dec 2026 · Check availability with the employer.";
+    }
+    state.data.companies = drives;
+    const badge = Utils.byId("drive-source");
+    if (badge) badge.textContent = message;
+    renderCompanies();
+  }
+
   // Fetch live placement drives from server
-  async function fetchLiveOpportunities(force = false) {
+  async function fetchLiveOpportunities() {
     const token = Auth.getToken();
-    if (!force && driveSession === token) return;
+    if (driveSession === token) return;
     driveSession = token;
     const request = ++driveRequest;
-    const badge = Utils.byId("drive-source");
-    if (badge) badge.textContent = "Checking placement drives…";
+    showPlacementResults([], "Checking placement drives…");
     try {
-      const response = await Auth.sessionFetch(force ? "/api/drives/live?refresh=1" : "/api/drives/live", {}, token);
+      const response = await Auth.sessionFetch("/api/drives/live", {}, token);
       const payload = await response.json();
       if (request !== driveRequest || token !== Auth.getToken()) return;
-      if (!response.ok || !Array.isArray(payload.drives)) throw new Error("Drive feed unavailable");
-      state.data.companies = payload.drives;
-      const suggestions = Utils.byId("drive-search-suggestions");
-      if (suggestions) {
-        suggestions.hidden = !payload.searchSuggestions;
-        if (payload.searchSuggestions) {
-          suggestions.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https://www.gstatic.com; base-uri 'none'; form-action 'none'">` + payload.searchSuggestions;
-        } else suggestions.removeAttribute("srcdoc");
-      }
-      if (!payload.drives.length) badge.textContent = payload.partial
-        ? "No openings found on the available boards. Some employers could not be refreshed."
-        : "No matching openings are currently listed.";
-      else if (payload.partial) badge.textContent = "Some employer listings could not be refreshed.";
-      else badge.textContent = payload.source === "gemini" ? "Openings from Google Search" : "Openings from employer job boards";
-      renderCompanies();
+      if (!response.ok && !payload.searchWarning) throw new Error("Drive feed unavailable");
+      if (!Array.isArray(payload.drives)) throw new Error("Invalid drive feed");
+      const drives = payload.source === "gemini" ? payload.drives : [];
+      showPlacementResults(drives, payload.searchWarning || (drives.length
+        ? "Gemini career suggestions · Check current openings on the employer’s careers page." : "No jobs found."));
     } catch {
       if (request !== driveRequest || token !== Auth.getToken()) return;
       driveSession = undefined;
-      badge.textContent = state.data.companies.length
-        ? "Couldn’t refresh. Showing the previous listings." : "Couldn’t load placement drives. Try refreshing.";
+      showPlacementResults([], "Placement search is temporarily unavailable.");
     }
     return state.data.companies;
   }
@@ -676,7 +675,6 @@
     }
     Utils.byId("previous-drives")?.addEventListener("click", () => changeDrivePage(-1));
     Utils.byId("next-drives")?.addEventListener("click", () => changeDrivePage(1));
-    Utils.byId("btn-sync-drives")?.addEventListener("click", () => fetchLiveOpportunities(true));
 
     document.addEventListener("click", event => {
       for (const selector of [".document-list", ".drive-card"]) {

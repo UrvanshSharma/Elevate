@@ -1,103 +1,126 @@
-const router = require('express').Router();
+const express = require('express');
 const { optionalAuth } = require('../middleware/auth');
 const { getApiKey, getAccountApiKey, generateJson } = require('../gemini');
-const { createPlacementFeed } = require('../placement-feed');
 
-const employerListings = createPlacementFeed();
-let recentSearch;
-let pendingSearch;
-let failedSearch;
+const { DAY, dailySearch } = require('../storage/placement-search');
 
-const DRIVE_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
+const DRIVE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
 function buildDrivePrompt(today) {
-  return `Current date: ${today}. Use Google Search to find at least 10 currently active software jobs, fresher hiring opportunities, graduate recruitment programs, and software internships in India for candidates graduating in 2026. Aim for 10 to 15 results whenever enough qualifying opportunities exist.
-Search broadly across established mid-sized technology companies, Indian IT services firms, SaaS companies, engineering and consulting firms, growing startups with an established business presence, multinational corporations, and large product companies.
-Do not focus mainly on famous companies such as Google, Microsoft, Amazon, or Adobe. Include ordinary, reputable companies that students can realistically apply to, such as mid-sized software firms and IT service providers. Avoid tiny local businesses, unverified companies, suspicious recruiters, training institutes advertising jobs, and companies that cannot be reliably identified.
-Search multiple sources, including official career portals, employer-hosted application forms, Workday, Greenhouse, Lever, and other authorized recruitment platforms.
-Prioritize roles suitable for B.E./B.Tech students in Computer Science, IT, AI/ML, and related engineering branches (Java, Python, backend, frontend, full-stack, QA automation, data engineering, AI/ML, DevOps).
-For each opportunity, verify that:
-- The role is currently accepting applications, or current reliable evidence explicitly confirms ongoing shortlisting or interviews for the same hiring cycle.
-- Official sources establish eligibility for 2026 graduates in India.
-- The deadline is verified, or applications are explicitly confirmed open without a disclosed deadline.
-- The applyUrl is the direct, verified application link for the exact advertised role (no generic homepages, generic careers pages, or search links).
-If salary is unavailable, use "Not Disclosed". If the deadline is unavailable, use "Not Disclosed" only when applications are explicitly confirmed open.
-Use only these status values: "Open Drive" for applications currently accepting submissions, or "Shortlisting" when ongoing candidate processing for the same hiring cycle is explicitly confirmed.
-Exclude closed, expired, cancelled, withdrawn, filled, duplicate, or unverifiable opportunities.
-Sort opportunities by the nearest verified future deadline first, followed by verified shortlisting opportunities.
-Return ONLY a valid JSON array with no introductory text, explanations, Markdown fences, or citations outside the JSON.
-Each object must contain exactly these seven keys in this order:
-[
-  {
-    "companyName": "Company Name",
-    "role": "Exact Official Role Title",
-    "eligibility": "Verified eligibility requirements for 2026 graduates in India",
-    "salary": "Verified annual package or monthly stipend, or Not Disclosed",
-    "deadline": "MMM DD, YYYY or Not Disclosed",
-    "status": "Open Drive",
-    "applyUrl": "Verified direct application URL"
-  }
-]
-If no qualifying openings are found, return [].`;
+  return `Today is ${today} in India. Suggest 10–15 employers and realistic roles or recurring hiring programs to explore for a 2026 engineering graduate in India.
+Include established IT services companies, mid-sized software firms and product companies. Cover graduate engineer trainees, associate software engineers, QA, data engineering and internships. These are career suggestions; current vacancies need not be confirmed.
+Return a JSON array. Each item needs companyName and role. For applyUrl use the official employer careers page, or a role-specific application page if known. Leave it empty if unsure; never guess a requisition ID. Include eligibility and salary only when known. Supply deadline only for a known application cutoff for this particular intake (MMM DD, YYYY); otherwise use "Not Disclosed". Do not estimate salaries, eligibility cutoffs, or deadlines. Return [] if you have no suggestions.`;
+}
+
+function careersUrl(value) {
+  try {
+    const text = typeof value === 'string' ? value.trim() : '';
+    const markdownLink = /^\[[^\]]*\]\((https:\/\/[^\s]+)\)$/.exec(text);
+    const url = new URL(markdownLink ? markdownLink[1] : text);
+    if (url.protocol === 'https:' && !url.username && !url.password) {
+      url.hash = '';
+      return url.href;
+    }
+  } catch {}
+  return '';
 }
 
 async function searchDrives(key) {
-  const prompt = buildDrivePrompt(new Date().toISOString().slice(0, 10));
-  let response;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const prompt = buildDrivePrompt(today);
+  let drives;
   let lastError;
   for (const model of DRIVE_MODELS) {
     try {
-      response = await generateJson(prompt, key, { model, search: true, timeout: 45000 });
+      drives = await generateJson(prompt, key, { model, timeout: 45000 });
       break;
     } catch (error) {
       lastError = error;
-      if (error.invalidKey || [401, 403].includes(error.status)) throw error;
+      if (error.invalidKey || ![404, 503].includes(error.status)) throw error;
     }
   }
-  if (!response) throw lastError || new Error('Placement search failed.');
-  const { result, searchSuggestions } = response;
-  if (!Array.isArray(result)) throw new Error('Unexpected job search response');
+  if (!drives) throw lastError || new Error('Gemini job search did not return a result.');
+  if (!Array.isArray(drives)) throw new Error('Unexpected job search response');
   const cleanText = value => typeof value === 'string' ? value.trim() : '';
-  const drives = result
-    .filter(job => cleanText(job?.companyName) && cleanText(job?.role) && /^https:\/\//i.test(cleanText(job?.applyUrl)))
-    .map(job => ({
-      companyName: cleanText(job.companyName),
-      role: cleanText(job.role),
-      ...(cleanText(job.location) && { location: cleanText(job.location) }),
+  const listings = [];
+  for (const job of drives) {
+    const companyName = cleanText(job?.companyName);
+    const role = cleanText(job?.role);
+    if (!companyName || !role) continue;
+    const deadline = cleanText(job.deadline);
+    listings.push({
+      companyName, role,
       eligibility: cleanText(job.eligibility),
       salary: cleanText(job.salary) || 'Not Disclosed',
-      deadline: cleanText(job.deadline) || 'Not Disclosed',
-      status: cleanText(job.status) === 'Shortlisting' ? 'Shortlisting' : 'Open Drive',
-      applyUrl: cleanText(job.applyUrl)
-    }));
-  if (!drives.length) return null;
-  return { status: 'ok', source: 'gemini', drives, searchSuggestions };
+      deadline: /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(deadline) && Number.isFinite(deadlineEnd({ deadline }))
+        ? deadline : 'Not Disclosed',
+      status: 'Suggested',
+      applyUrl: careersUrl(job.applyUrl)
+    });
+  }
+  return listings;
 }
 
-// The search is for public Indian placement listings and contains no profile data.
-async function getSearchResults(key, owner, force = false) {
-  if (!force && recentSearch && recentSearch.until > Date.now()) return recentSearch.result;
-  if (!force && failedSearch?.owner === owner && failedSearch.until > Date.now()) return null;
-  pendingSearch ??= searchDrives(key).then(result => {
-    if (result) {
-      failedSearch = null;
-      recentSearch = { result, until: Date.now() + 5 * 60000 };
+function deadlineEnd(job) {
+  return Date.parse(job.deadline + ' 23:59:59.999 GMT+0530');
+}
+
+function activeListings(snapshot, now) {
+  if (snapshot?.result?.source !== 'gemini') return [];
+  const checkedAt = snapshot.result.checkedAt ?? (snapshot.nextCheck - DAY);
+  return snapshot.result.drives.filter(job => job.deadline === 'Not Disclosed'
+    ? checkedAt + DAY > now : deadlineEnd(job) >= now);
+}
+
+function postingKey(job) {
+  const url = job.applyUrl ? new URL(job.applyUrl) : null;
+  url?.searchParams.sort();
+  const link = url ? url.origin + url.pathname.replace(/\/$/, '') + url.search : '';
+  return JSON.stringify([job.companyName.trim().toLowerCase(), job.role.trim().toLowerCase(), link]);
+}
+
+async function searchOnce(key, previous, now) {
+  const saved = activeListings(previous, now);
+  try {
+    const fresh = await searchDrives(key);
+    const postings = new Map();
+    for (const job of saved) {
+      if (job.deadline !== 'Not Disclosed') postings.set(postingKey(job), job);
     }
-    return result;
-  }).catch(error => {
-    failedSearch = { owner, until: Date.now() + 60000 };
-    console.warn('Placement search unavailable:', error.status || error.message || error.name);
-    return null;
-  }).finally(() => { pendingSearch = null; });
-  return pendingSearch;
+    for (const job of fresh) {
+      const id = postingKey(job);
+      const prior = postings.get(id);
+      postings.set(id, prior && job.deadline === 'Not Disclosed' ? { ...job, deadline: prior.deadline } : job);
+    }
+    const drives = [...postings.values()].filter(job => job.deadline === 'Not Disclosed' || deadlineEnd(job) >= now);
+    drives.sort((a, b) => {
+      return (deadlineEnd(a) || Infinity) - (deadlineEnd(b) || Infinity);
+    });
+    return { result: { source: 'gemini', drives, checkedAt: now }, warning: '' };
+  } catch (error) {
+    console.warn('Placement search unavailable:', error.status || error.message, error.quotaMetric || '');
+    const warning = error.status === 429 ? 'Google rate-limited the daily placement search.' : 'Placement search is temporarily unavailable.';
+    const result = previous?.result ? { ...previous.result, drives: saved,
+      checkedAt: previous.result.checkedAt ?? (previous.nextCheck - DAY) } : null;
+    return { result, warning };
+  }
 }
 
-router.get('/drives/live', optionalAuth, async (req, res) => {
-  const key = req.user ? await getAccountApiKey(req.user.id) : getApiKey();
-  const force = req.query.refresh === '1';
-  const owner = getApiKey() ? 'service' : (req.user?.id || 'guest');
-  const result = (key && await getSearchResults(key, owner, force)) || await employerListings();
-  res.set('Cache-Control', 'no-store').status(result.status === 'ok' ? 200 : 503).json(result);
-});
+function createDriveRouter(store) {
+  const router = express.Router();
+  const getSearch = dailySearch(store, searchOnce);
+  router.get('/drives/live', optionalAuth, async (req, res) => {
+    const key = req.user ? await getAccountApiKey(req.user.id) : getApiKey();
+    const search = await getSearch(key);
+    const drives = activeListings(search, Date.now());
+    const warning = search?.warning || (!search?.result ? 'Placement search is temporarily unavailable.' : '');
+    const unavailable = Boolean(warning && !drives.length);
+    res.set('Cache-Control', 'no-store').status(unavailable ? 503 : 200).json({
+      status: unavailable ? 'unavailable' : 'ok', source: 'gemini', drives,
+      ...(warning && { searchWarning: warning })
+    });
+  });
+  return router;
+}
 
-module.exports = router;
+module.exports = { createDriveRouter };

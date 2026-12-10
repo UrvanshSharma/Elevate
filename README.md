@@ -24,7 +24,7 @@ The default setup needs no environment file. To override a setting, copy [.env.e
 | `PORT` | Express listens on `3000`. |
 | `MONGODB_URI` | Defaults to `mongodb://127.0.0.1:27017/elevate`. |
 | `JWT_SECRET` | Signs login tokens. Set a stable random secret in production. Local development can use a generated `.elevate-session-key` file. |
-| `GEMINI_API_KEY` | Enables Gemini résumé analysis and Google Search for placement openings. If unset, signed-in students with a previously saved key can still use it. |
+| `GEMINI_API_KEY` | Enables Gemini résumé analysis and text-only placement suggestions. If unset, signed-in students with a previously saved key can still use it. |
 
 ## Deploying Elevate
 
@@ -46,11 +46,11 @@ For a class demo, Render’s free service sleeps after 15 minutes without inboun
 | Résumé builder | Select saved projects and certificates, edit the draft, then download a PDF. Phones have a collapsible live preview pinned above the form. Larger screens show the preview beside the editor. |
 | Interview Hub | The server fetches candidate write-ups from GeeksforGeeks on request and caches them in memory for 15 minutes. After a failed refresh it keeps the last successful list and can retry on a request after one minute. Cards link to the article and a related YouTube search. |
 | Study library | While the server runs, it checks Jeff Erickson’s *Algorithms* collection when due, saves new or changed chapter PDFs, and retries a failed refresh after 15 minutes. A successful check schedules the next one in 24 hours. Chapters use MongoDB when connected at startup, or `.study-library/` for the local demo. |
-| Placement drives | Signed-in students get a Gemini Google Search for current Indian campus drives, internships and graduate jobs. If search is unavailable, or for guests, the app reads public job postings from HackerRank, Rubrik and Stripe. Each card links to the posting. |
+| Placement drives | The first visit after 24 hours requests shared text-only Gemini suggestions for 2026 graduate openings in India when a key is available. Reloading the page reuses the daily result. Failed searches also wait 24 hours before retrying. MongoDB stores the daily search across deployments. A local server without MongoDB uses an ignored cache file. Gemini suggests employers and roles to explore. A suggestion may link to a general careers page. Current openings must be checked with the employer. Saved jobs remain visible through their published deadline in India. A job with no disclosed deadline expires after 24 hours unless suggested again. For the December 11 evaluation, the dashboard shows a dated snapshot of six suggestions from a Gemini chat while waiting, after a failed request, or when the API returns no jobs. API results take priority. The snapshot uses its listed deadlines and hides undated entries after the evaluation day (India time). |
 
 Project descriptions come from the uploaded résumé. The parser joins bullets split across lines and keeps their wording. Gemini can help identify headings, skills, and credentials. Matching project titles merge across uploads and re-analysis. Older accounts can recover original points from saved résumé text or file bytes on sign-in or profile refresh.
 
-Certification bullets and labeled entries are also read directly from the document, even if Gemini reaches its quota. For an existing upload, choose **Re-analyze resume** in **Resume & Certificates** to import missing entries.
+The parser reads the résumé’s skills section, project technologies and certification entries directly, including when Gemini returns partial results or reaches its quota. For an existing upload, choose **Re-analyze resume** in **Resume & Certificates** to import missing entries.
 
 The interview and study collections link back to their publishers. [GeeksforGeeks interview archive](https://www.geeksforgeeks.org/category/experiences/interview-experiences/) · [Algorithms chapters and permissions](https://jeffe.cs.illinois.edu/teaching/algorithms/)
 

@@ -23,12 +23,13 @@ function readProjectHeading(line, nextLine, knownProjects, canInferTitle) {
     (columnBreak.test(nextLine) || header.endsWith(',')) && !knownProjects.has(projectKey(nextLine.split(columnBreak)[0]));
   const fullHeader = continuesOnNextLine ? header + ' ' + nextLine : header;
   const printedStack = (fullHeader.split(columnBreak)[1] || '').split(',');
-  const stack = Array.isArray(hint?.stack) && hint.stack.length ? hint.stack : printedStack;
+  const stack = [...new Set([...printedStack, ...(Array.isArray(hint?.stack) ? hint.stack : [])]
+    .filter(tag => typeof tag === 'string').map(tag => tag.trim()).filter(Boolean))];
   let status = typeof hint?.status === 'string' ? hint.status : '';
   if (statusLabel) status = /completed/i.test(statusLabel[0]) ? 'Completed' : 'Active';
 
   return {
-    project: { name, stack: stack.filter(tag => typeof tag === 'string').map(tag => tag.trim()).filter(Boolean), status, points: [] },
+    project: { name, stack, status, points: [] },
     continuesOnNextLine
   };
 }

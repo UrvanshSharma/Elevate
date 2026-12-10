@@ -50,7 +50,7 @@ function createPlacementFeed({ fetchJobs = (...args) => fetch(...args), now = Da
     }
     const drives = [...unique.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     lastResult = { status: cache.size ? 'ok' : 'unavailable', source: 'employers', partial: failed > 0, drives };
-    retryAt = checked + (failed ? 60000 : 15 * 60000);
+    retryAt = checked + 86400000;
     return lastResult;
   }
   return function getDrives() {

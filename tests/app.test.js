@@ -317,19 +317,12 @@ describe("Node.js & Express.js Server Integrity", () => {
     assert.equal(res.status, 404);
   });
 
-  it("serves published jobs to a guest without a Gemini key", async t => {
-    const request = globalThis.fetch;
-    t.mock.method(globalThis, "fetch", (url, options) => String(url).startsWith("https://boards-api.greenhouse.io/")
-      ? Response.json({ jobs: [{ title: "Software Engineer, New Grad", location: { name: "India" },
-          absolute_url: "https://example.org/jobs/123" }] }) : request(url, options));
-    const res = await fetch(`${base}/api/drives/live`);
-    assert.equal(res.status, 200);
+  it("reports an unavailable placement feed when there is no saved result or key", async () => {
+    const res = await fetch(base + "/api/drives/live");
+    assert.equal(res.status, 503);
     const data = await res.json();
-    assert.equal(data.status, "ok");
-    assert.ok(Array.isArray(data.drives));
-    assert.equal(data.drives.length, 1);
-    assert.equal(data.source, "employers");
-    assert.equal(data.drives[0].applyUrl, "https://example.org/jobs/123");
+    assert.equal(data.status, "unavailable");
+    assert.deepEqual(data.drives, []);
   });
 
   it("keeps personal-key configuration out of the public app", async () => {

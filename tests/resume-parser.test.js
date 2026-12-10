@@ -4,6 +4,19 @@ const { extractResumeData, extractTextFromBuffer } = require('../server/resume-p
 const { mergeCertificates } = require('../server/certificates');
 const { readBounded } = require('../server/read-response');
 
+test('printed skills and project technologies survive partial or unavailable Gemini results', async t => {
+  const text = ['TECHNICAL SKILLS', 'Languages: Java, C++, SQL', 'Data & ML: NumPy, Pandas,',
+    'Scikit-learn', 'Tools: SQLite | GitHub', 'PROJECTS', 'Camera | OpenCV, Python',
+    '• Detected shapes.', 'EDUCATION', 'B.Tech'].join('\n');
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ candidates: [
+    { content: { parts: [{ text: JSON.stringify({ skills: ['numpy'] }) }] } }
+  ] }));
+  for (const key of ['', 'test-key']) {
+    const result = await extractResumeData(text, 'resume.txt', key);
+    assert.deepEqual(result.skills, ['Java', 'C++', 'SQL', 'NumPy', 'Pandas', 'Scikit-learn', 'SQLite', 'GitHub', 'OpenCV', 'Python']);
+  }
+});
+
 test('keeps a whole PDF certification section even when Gemini returns partial metadata', async t => {
   const resume = ['PROJECTS', 'Weather app | Python', '• Track city forecasts.',
     'CERTIFICATIONS', '• Vendor Certified: Fundamentals • Neural Networks and', 'Deep Learning',

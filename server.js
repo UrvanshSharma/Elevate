@@ -3,6 +3,7 @@ const { ROOT } = require('./server/config');
 const { createApp } = require('./server/app');
 const { connectDb } = require('./server/db');
 const { createLibrary, mongoStore, diskStore } = require('./server/study-library');
+const { mongoSearchStore, localSearchStore } = require('./server/storage/placement-search');
 
 async function start() {
   const connection = await connectDb();
@@ -12,7 +13,8 @@ async function start() {
   const store = connection ? mongoStore() : diskStore(path.join(ROOT, '.study-library'));
   const library = createLibrary(store);
   const port = process.env.PORT || 3000;
-  const server = createApp(library).listen(port, () => {
+  const searchStore = connection ? mongoSearchStore() : localSearchStore(path.join(ROOT, '.placement-search.json'));
+  const server = createApp(library, searchStore).listen(port, () => {
     const stopRefresh = library.start();
     server.once('close', stopRefresh);
     console.log('Elevate is running at http://localhost:' + port);

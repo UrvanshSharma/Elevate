@@ -9,7 +9,7 @@ async function getAccountApiKey(userId) {
   const { isDbConnected } = require('./db');
   if (!isDbConnected()) return '';
   const { User } = require('./models');
-  const account = await User.findById(userId).select('geminiApiKey').lean();
+  const account = await User.findById(userId).select('+geminiApiKey').lean();
   return account?.geminiApiKey?.trim() || '';
 }
 
@@ -43,31 +43,30 @@ function extractJsonBlock(raw) {
   return JSON.parse(unfenced);
 }
 
-async function generateJson(prompt, apiKey, { model = 'gemini-3.5-flash-lite', timeout = 30000, search = false } = {}) {
+async function generateJson(prompt, apiKey, { model = 'gemini-3.5-flash-lite', timeout = 30000 } = {}) {
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     signal: AbortSignal.timeout(timeout),
     body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }],
-      ...(search ? { tools: [{ googleSearch: {} }] } : { generationConfig: { responseMimeType: 'application/json' } }) })
+      generationConfig: { responseMimeType: 'application/json' } })
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const error = new Error('Gemini returned HTTP ' + response.status);
     error.status = response.status;
     error.invalidKey = body?.error?.details?.some(detail => detail?.reason === 'API_KEY_INVALID');
+    if (response.status === 429) {
+      const details = Array.isArray(body?.error?.details) ? body.error.details : [];
+      error.quotaMetric = details.flatMap(detail => detail.violations || [])
+        .map(item => item.quotaMetric).find(value => typeof value === 'string' && /^[\w./-]{1,180}$/.test(value));
+    }
     throw error;
   }
   const data = await response.json();
   const candidate = data.candidates?.[0];
   const raw = (candidate?.content?.parts || []).filter(part => !part.thought).map(part => part.text || '').join('').trim();
-  const result = extractJsonBlock(raw);
-  if (!search) return result;
-  if ((!Array.isArray(result) || result.length > 0) &&
-      !candidate?.groundingMetadata?.groundingChunks?.some(chunk => chunk.web?.uri)) {
-    throw new Error('The job search returned no web sources.');
-  }
-  return { result, searchSuggestions: candidate?.groundingMetadata?.searchEntryPoint?.renderedContent || '' };
+  return extractJsonBlock(raw);
 }
 
 module.exports = { getApiKey, getAccountApiKey, generateJson, extractJsonBlock };

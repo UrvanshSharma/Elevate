@@ -4,3 +4,4 @@ uploads/
 .elevate-session-key*
 dist/
 .study-library/
+.placement-search.json*

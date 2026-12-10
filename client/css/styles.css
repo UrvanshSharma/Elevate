@@ -1128,36 +1128,6 @@ section[id] {
   opacity: 0.85;
 }
 
-.refresh-drives-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 40px;
-  padding: 0 1.25rem;
-  border-radius: 999px;
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-main);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-medium);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.refresh-drives-button:hover {
-  border-color: var(--accent-lime);
-  color: var(--accent-lime);
-  background: var(--accent-lime-subtle);
-  transform: translateY(-1px);
-}
-
-.refresh-drives-button:active {
-  transform: translateY(0);
-}
-
 /* Nested Sub-Cards (Projects, Resumes, Drives, etc.) - Crisp elevation matching jobs section */
 .detail-card {
   background: var(--bg-surface-elevated);
@@ -1935,8 +1905,6 @@ section[id] {
   #placements .drive-tools { display: flex; flex-wrap: nowrap !important; width: 100%; }
   .drive-tools .search-input-wrapper { flex: 1; min-width: 0; }
   .drive-tools .drive-search { width: 100% !important; min-width: 0; height: 44px !important; font-size: 1rem !important; }
-  .drive-tools .refresh-drives-button { width: 44px; height: 44px; flex: none; padding: 0; }
-  .drive-tools .refresh-drives-button span { display: none; }
   #company-list .drive-header { flex-wrap: wrap; align-items: center; gap: .3rem; margin-bottom: .5rem !important; }
   .drive-card .company-logo-box { width: 28px; height: 28px; min-width: 28px; min-height: 28px; border-radius: .45rem; }
   .drive-card .company-logo-initials { font-size: .85rem; }

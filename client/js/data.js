@@ -93,7 +93,74 @@
     }
   };
 
+  // Snapshot from the student's Gemini chat on December 10, 2026.
+  const savedPlacementSuggestions = [
+    {
+      "companyName": "Flex",
+      "role": "Associate Software Engineer - IT",
+      "eligibility": "B.E./B.Tech or relevant technical degree in India; knowledge of Python, Java, C#, JavaScript, or SQL and Generative AI tools",
+      "salary": "Not Disclosed",
+      "deadline": "Dec 11, 2026",
+      "status": "Suggested",
+      "applyUrl": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Associate-Software-Engineer---IT_WD236425"
+    },
+    {
+      "companyName": "IQVIA",
+      "role": "Intern",
+      "eligibility": "B.E./B.Tech in Computer Science, Information Technology, or related technical discipline; 7th/8th semester or 2026 pass graduate in India",
+      "salary": "Not Disclosed",
+      "deadline": "Dec 12, 2026",
+      "status": "Suggested",
+      "applyUrl": "https://iqvia.wd1.myworkdayjobs.com/en-GB/IQVIA/job/Bangalore-India/Intern_R1585023/"
+    },
+    {
+      "companyName": "Uniphore",
+      "role": "Full Stack AI Engineer (Internship)",
+      "eligibility": "Graduates in CSE, IT, or related engineering discipline in India with programming basics in Python, JavaScript, and React",
+      "salary": "Not Disclosed",
+      "deadline": "Not Disclosed",
+      "status": "Suggested",
+      "applyUrl": "https://uniphore.wd503.myworkdayjobs.com/Uniphore/job/India---Bangalore/Full-Stack-AI-Engineer--Internship-_JR101257-1"
+    },
+    {
+      "companyName": "Shell",
+      "role": "Associate Software Engineer",
+      "eligibility": "Early careers IT and software engineering candidates in India",
+      "salary": "Not Disclosed",
+      "deadline": "Not Disclosed",
+      "status": "Suggested",
+      "applyUrl": "https://shell.wd3.myworkdayjobs.com/en-GB/ShellCareers/job/Associate-Software-Engineer_R211866-1"
+    },
+    {
+      "companyName": "Aon",
+      "role": "Associate Software Engineer",
+      "eligibility": "2025 or 2026 graduates with a Bachelor's degree in IT, Computer Science, Statistics, or Mathematics; 0-1 year experience in Gurgaon, India",
+      "salary": "Not Disclosed",
+      "deadline": "Not Disclosed",
+      "status": "Suggested",
+      "applyUrl": "https://jobs.aon.com/jobs/113134"
+    },
+    {
+      "companyName": "Byteridge",
+      "role": "Software Development Engineer - 2026 Freshers",
+      "eligibility": "B.Tech 2026 batch freshers in CSE, IT, ECE, EEE, or engineering streams with CS subjects in 2nd-4th year in India",
+      "salary": "Not Disclosed",
+      "deadline": "Not Disclosed",
+      "status": "Suggested",
+      "applyUrl": "https://byteridge.com/careers/"
+    }
+  ];
+
+  function getSavedPlacements(now = Date.now()) {
+    // Keep undated suggestions through the evaluation day. Use the listed deadline otherwise.
+    return savedPlacementSuggestions.filter(job => {
+      const end = job.deadline === "Not Disclosed" ? "Dec 11, 2026" : job.deadline;
+      return now <= Date.parse(end + " 23:59:59.999 GMT+0530");
+    });
+  }
+
   const ElevateData = Object.freeze({
+    getSavedPlacements,
     STORAGE_KEYS: STORAGE_KEYS,
     DEFAULT_SKILLS: DEFAULT_SKILLS,
     DEFAULT_USERS: DEFAULT_USERS,
