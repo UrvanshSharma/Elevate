@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { extractResumeData, extractTextFromBuffer } = require('../server/resume-parser');
 const { mergeCertificates } = require('../server/certificates');
+const { readBounded } = require('../server/read-response');
 
 test('keeps a whole PDF certification section even when Gemini returns partial metadata', async t => {
   const resume = ['PROJECTS', 'Weather app | Python', '• Track city forecasts.',
@@ -79,4 +80,39 @@ test('wrapped project bullets come from the résumé and stay under their own he
     assert.equal(projects[1].status, 'Active');
     assert.equal(projects[0].desc, projects[0].points.join('\n'));
   }
+});
+
+test('mergeCertificates keeps distinct issuers separate and fills missing fields on matches', () => {
+  const first = [null, { title: 'Cloud Basics', issuer: 'Coursera' }, { title: '   ' }];
+  const second = [
+    { name: 'Cloud Basics', issuer: 'Udemy', tag: 'Cloud' },
+    { title: 'Cloud Basics', issuer: 'Coursera', tag: 'Fundamentals', issueDate: 'Jan 2026' }
+  ];
+  assert.deepEqual(mergeCertificates('ignored', first, second), [
+    { title: 'Cloud Basics', issuer: 'Coursera', tag: 'Fundamentals', issueDate: 'Jan 2026' },
+    { title: 'Cloud Basics', issuer: 'Udemy', tag: 'Cloud', issueDate: '' }
+  ]);
+});
+
+test('readBounded concatenates chunks within the limit and rejects oversized or error responses', async () => {
+  const okBody = (async function* () {
+    yield Buffer.from('hello ');
+    yield Buffer.from('elevate');
+  })();
+  const buffer = await readBounded({ ok: true, status: 200, body: okBody }, 32);
+  assert.equal(buffer.toString('utf8'), 'hello elevate');
+
+  await assert.rejects(
+    () => readBounded({ ok: false, status: 502, body: [] }, 32),
+    /Source returned HTTP 502/
+  );
+
+  const largeBody = (async function* () {
+    yield Buffer.alloc(10);
+    yield Buffer.alloc(10);
+  })();
+  await assert.rejects(
+    () => readBounded({ ok: true, status: 200, body: largeBody }, 15),
+    /exceeds the size limit/
+  );
 });
