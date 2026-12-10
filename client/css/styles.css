@@ -6,21 +6,21 @@
   /* =========================================================================
      WARM PAPER × TOMATO RED × DEEP PLUM DESIGN TOKENS
      ========================================================================= */
-  --palette-warm-paper: #F4EEE4;
+  --palette-warm-paper: #EFF3F8;
   --palette-tomato-red: #2563EB;
   --palette-deep-plum: #281C2A;
   --palette-muted-lavender: #BBA6B7;
   --palette-white: #FFFFFF;
-  --palette-soft-grey: #E5DED4;
+  --palette-soft-grey: #DCE3EC;
   --palette-secondary-text: #756B73;
 
   /* Primary Surfaces & Canvas */
-  --bg-canvas: #F4EEE4;
+  --bg-canvas: #EFF3F8;
   --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #FAF7F2;
+  --bg-surface-elevated: #F7F9FC;
   --bg-card: #FFFFFF;
   --bg-card-hover: #FFFFFF;
-  --bg-glass: rgba(244, 238, 228, 0.92);
+  --bg-glass: rgba(239, 243, 248, 0.92);
 
   /* Primary Accent: Tomato Red */
   --accent-lime: #2563EB;
@@ -40,8 +40,8 @@
   --text-inverse: #FFFFFF;
 
   /* Structural Borders */
-  --border-subtle: #E5DED4;
-  --border-medium: #E5DED4;
+  --border-subtle: #DCE3EC;
+  --border-medium: #DCE3EC;
   --border-lime: rgba(37, 99, 235, 0.3);
 
   /* Font Families */
