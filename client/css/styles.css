@@ -8,11 +8,11 @@
      ========================================================================= */
   --palette-warm-paper: #EFF3F8;
   --palette-tomato-red: #059669;
-  --palette-deep-plum: #281C2A;
-  --palette-muted-lavender: #BBA6B7;
+  --palette-deep-plum: #1E293B;
+  --palette-muted-lavender: #94A3B8;
   --palette-white: #FFFFFF;
   --palette-soft-grey: #DCE3EC;
-  --palette-secondary-text: #756B73;
+  --palette-secondary-text: #475569;
 
   /* Primary Surfaces & Canvas */
   --bg-canvas: #EFF3F8;
@@ -29,14 +29,14 @@
   --accent-lime-subtle: rgba(5, 150, 105, 0.08);
 
   /* Secondary Accents: Muted Lavender */
-  --accent-cyan: #BBA6B7;
+  --accent-cyan: #94A3B8;
   --accent-emerald: #059669;
-  --accent-purple: #BBA6B7;
+  --accent-purple: #94A3B8;
 
   /* Typography Colors */
-  --text-main: #281C2A;
-  --text-muted: #756B73;
-  --text-dim: rgba(117, 107, 115, 0.7);
+  --text-main: #1E293B;
+  --text-muted: #475569;
+  --text-dim: rgba(71, 85, 105, 0.7);
   --text-inverse: #FFFFFF;
 
   /* Structural Borders */
