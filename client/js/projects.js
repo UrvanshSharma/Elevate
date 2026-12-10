@@ -1,12 +1,22 @@
 (function (root) {
   "use strict";
 
+  /**
+   * Normalize a project title into a comparison key for deduplication.
+   * @param {string} name
+   * @returns {string}
+   */
   function projectKey(name) {
     if (typeof name !== "string") return "";
     return name.normalize("NFKC").trim().toLowerCase()
       .replace(/\s*[-\u2010-\u2015]\s*/g, "-").replace(/\s+/g, " ");
   }
 
+  /**
+   * Merge project entries by normalized name while preserving the fullest details and unique stack tags.
+   * @param {Array<object>} [entries=[]]
+   * @returns {Array<object>}
+   */
   function mergeProjects(entries = []) {
     const byName = new Map();
     for (const entry of entries) {

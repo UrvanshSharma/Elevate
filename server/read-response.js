@@ -1,3 +1,9 @@
+/**
+ * Read a fetch response body into a Buffer without exceeding the given byte limit.
+ * @param {Response} response
+ * @param {number} limit
+ * @returns {Promise<Buffer>}
+ */
 async function readBounded(response, limit) {
   if (!response?.ok) throw new Error('Source returned HTTP ' + (response?.status ?? 'unknown'));
   if (!response.body) return Buffer.alloc(0);

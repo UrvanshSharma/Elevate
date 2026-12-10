@@ -53,6 +53,12 @@ function addProjectLine(project, line, marker, field, previousKind) {
   return marker ? 'bullet' : 'paragraph';
 }
 
+/**
+ * Parse project headings, tech stacks, statuses, and bullet points from extracted resume text.
+ * @param {string} text
+ * @param {Array<object>} [hints=[]]
+ * @returns {Array<{name: string, stack: string[], status: string, points: string[]}>}
+ */
 function readProjectSections(text, hints = []) {
   const knownProjects = new Map();
   for (const hint of hints) {

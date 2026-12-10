@@ -3,6 +3,11 @@ const { sectionTitle, projectsHeading, bullet } = require('./project-points');
 const section = /^(?:(?:professional|technical|relevant|industry)\s+)?(?:certifications?|certificates?|credentials?)(?:\s*(?:&|and)\s*(?:courses|training|licenses|achievements))?$|^(?:courses|training|licenses|licences|achievements)\s*(?:&|and)\s*(?:certifications?|certificates?)$/i;
 const fields = { issuer: 'issuer', 'issued by': 'issuer', domain: 'tag', tag: 'tag', 'issue date': 'issueDate' };
 
+/**
+ * Extract certificate entries from raw resume text.
+ * @param {string} text
+ * @returns {Array<{title: string, issuer: string, tag: string, issueDate: string}>}
+ */
 function readCertificates(text) {
   const entries = [];
   let inSection = false;
@@ -53,6 +58,11 @@ function readCertificates(text) {
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim();
 
+/**
+ * Merge certificate lists while keeping distinct issuers separate and filling missing metadata.
+ * @param {...Array<object|string>} lists
+ * @returns {Array<{title: string, issuer: string, tag: string, issueDate: string}>}
+ */
 function mergeCertificates(...lists) {
   const merged = [];
   for (const list of lists) {
