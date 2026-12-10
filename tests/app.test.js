@@ -102,6 +102,26 @@ describe("ElevateUtils Unit Tests", () => {
       assert.equal(Utils.getUserInitials(null), "ST");
     });
   });
+
+  describe("getCareerGoal()", () => {
+    it("should strip the legacy placeholder goal", () => {
+      const legacy = "Build a strong placement-ready profile with organized documents, visible projects, and structured interview preparation.";
+      assert.equal(Utils.getCareerGoal({ careerGoal: legacy }), "");
+      assert.equal(Utils.getCareerGoal({ goal: legacy }), "");
+    });
+
+    it("should trim and preserve custom career goals", () => {
+      assert.equal(Utils.getCareerGoal({ careerGoal: "  Backend Systems Engineer  " }), "Backend Systems Engineer");
+      assert.equal(Utils.getCareerGoal({ goal: "ML Engineer" }), "ML Engineer");
+      assert.equal(Utils.getCareerGoal(null), "");
+    });
+  });
+
+  describe("byId()", () => {
+    it("should return null safely when document is unavailable", () => {
+      assert.equal(Utils.byId("profile"), null);
+    });
+  });
 });
 
 describe("ElevateData Schema & Seed Integrity", () => {
