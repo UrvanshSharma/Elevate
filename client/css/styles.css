@@ -6,43 +6,43 @@
   /* =========================================================================
      WARM PAPER × TOMATO RED × DEEP PLUM DESIGN TOKENS
      ========================================================================= */
-  --palette-warm-paper: #EFF3F8;
-  --palette-tomato-red: #059669;
-  --palette-deep-plum: #1E293B;
-  --palette-muted-lavender: #94A3B8;
+  --palette-warm-paper: #F4EEE4;
+  --palette-tomato-red: #DF493C;
+  --palette-deep-plum: #281C2A;
+  --palette-muted-lavender: #BBA6B7;
   --palette-white: #FFFFFF;
-  --palette-soft-grey: #DCE3EC;
-  --palette-secondary-text: #475569;
+  --palette-soft-grey: #E5DED4;
+  --palette-secondary-text: #756B73;
 
   /* Primary Surfaces & Canvas */
-  --bg-canvas: #EFF3F8;
+  --bg-canvas: #F4EEE4;
   --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #F7F9FC;
+  --bg-surface-elevated: #FAF7F2;
   --bg-card: #FFFFFF;
   --bg-card-hover: #FFFFFF;
-  --bg-glass: rgba(239, 243, 248, 0.92);
+  --bg-glass: rgba(244, 238, 228, 0.92);
 
   /* Primary Accent: Tomato Red */
-  --accent-lime: #059669;
-  --accent-lime-dim: #047857;
-  --accent-lime-glow: rgba(5, 150, 105, 0.22);
-  --accent-lime-subtle: rgba(5, 150, 105, 0.08);
+  --accent-lime: #DF493C;
+  --accent-lime-dim: #C93B30;
+  --accent-lime-glow: rgba(223, 73, 60, 0.22);
+  --accent-lime-subtle: rgba(223, 73, 60, 0.08);
 
   /* Secondary Accents: Muted Lavender */
-  --accent-cyan: #94A3B8;
-  --accent-emerald: #059669;
-  --accent-purple: #94A3B8;
+  --accent-cyan: #BBA6B7;
+  --accent-emerald: #DF493C;
+  --accent-purple: #BBA6B7;
 
   /* Typography Colors */
-  --text-main: #1E293B;
-  --text-muted: #475569;
-  --text-dim: rgba(71, 85, 105, 0.7);
+  --text-main: #281C2A;
+  --text-muted: #756B73;
+  --text-dim: rgba(117, 107, 115, 0.7);
   --text-inverse: #FFFFFF;
 
   /* Structural Borders */
-  --border-subtle: #DCE3EC;
-  --border-medium: #DCE3EC;
-  --border-lime: rgba(5, 150, 105, 0.3);
+  --border-subtle: #E5DED4;
+  --border-medium: #E5DED4;
+  --border-lime: rgba(223, 73, 60, 0.3);
 
   /* Font Families */
   --font-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -52,7 +52,7 @@
   /* Elevation Shadows */
   --shadow-subtle: 0 4px 20px rgba(40, 28, 42, 0.05);
   --shadow-elevated: 0 16px 40px rgba(40, 28, 42, 0.08);
-  --shadow-lime: 0 4px 18px rgba(5, 150, 105, 0.25);
+  --shadow-lime: 0 4px 18px rgba(223, 73, 60, 0.25);
 }
 
 /* ==========================================================================
