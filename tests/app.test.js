@@ -419,7 +419,9 @@ describe("JWT Authentication & Authorization Middleware", () => {
   const {
     generateToken,
     requireAuth,
+    optionalAuth,
     requireRole,
+    extractToken,
     JWT_SECRET
   } = require("../server/middleware/auth");
   const jwt = require("jsonwebtoken");
@@ -504,6 +506,24 @@ describe("JWT Authentication & Authorization Middleware", () => {
     const studentAllowed = requireRole("student", "admin");
     studentAllowed(req, res, () => { allowedNextCalled = true; });
     assert.equal(allowedNextCalled, true);
+  });
+
+  it("should extract tokens from x-auth-token, query params, and case-insensitive Bearer headers", () => {
+    assert.equal(extractToken({ headers: { authorization: "bearer abc.def.ghi" } }), "abc.def.ghi");
+    assert.equal(extractToken({ headers: { "x-auth-token": "header-token" } }), "header-token");
+    assert.equal(extractToken({ headers: {}, query: { token: "query-token" } }), "query-token");
+    assert.equal(extractToken({ headers: {} }), null);
+  });
+
+  it("should continue as guest in optionalAuth when no token is provided", () => {
+    const req = { headers: {} };
+    const res = {};
+    let nextCalled = false;
+
+    optionalAuth(req, res, () => { nextCalled = true; });
+
+    assert.equal(nextCalled, true);
+    assert.equal(req.user, null);
   });
 });
 
