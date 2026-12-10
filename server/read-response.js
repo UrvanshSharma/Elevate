@@ -1,5 +1,6 @@
 async function readBounded(response, limit) {
-  if (!response.ok) throw new Error('Source returned HTTP ' + response.status);
+  if (!response?.ok) throw new Error('Source returned HTTP ' + (response?.status ?? 'unknown'));
+  if (!response.body) return Buffer.alloc(0);
   const chunks = [];
   let size = 0;
   for await (const chunk of response.body) {

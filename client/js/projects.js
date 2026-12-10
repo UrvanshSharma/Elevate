@@ -2,6 +2,7 @@
   "use strict";
 
   function projectKey(name) {
+    if (typeof name !== "string") return "";
     return name.normalize("NFKC").trim().toLowerCase()
       .replace(/\s*[-\u2010-\u2015]\s*/g, "-").replace(/\s+/g, " ");
   }

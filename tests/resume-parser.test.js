@@ -115,4 +115,7 @@ test('readBounded concatenates chunks within the limit and rejects oversized or 
     () => readBounded({ ok: true, status: 200, body: largeBody }, 15),
     /exceeds the size limit/
   );
+
+  const empty = await readBounded({ ok: true, status: 204, body: null }, 15);
+  assert.equal(empty.length, 0);
 });

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mergeProjects } = require('../client/js/projects');
+const { mergeProjects, projectKey } = require('../client/js/projects');
 const { extractResumeData } = require('../server/resume-parser');
 const { User } = require('../server/models');
 
@@ -33,4 +33,5 @@ test('current original points replace old summaries and survive duplicate legacy
   const [project] = user.toSafeObject().projects;
   assert.deepEqual(project.points, current.points);
   assert.equal(project.desc, current.points[0]);
+  assert.equal(projectKey(null), '');
 });

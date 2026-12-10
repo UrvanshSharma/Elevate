@@ -45,6 +45,7 @@ describe("ElevateUtils Unit Tests", () => {
 
     it("should return '0.0' for invalid numbers", () => {
       assert.equal(Utils.formatCgpa("invalid"), "0.0");
+      assert.equal(Utils.formatCgpa(Infinity), "0.0");
       assert.equal(Utils.formatCgpa(null), "0.0");
       assert.equal(Utils.formatCgpa(undefined), "0.0");
     });

@@ -16,7 +16,7 @@
   // Format CGPA to 1 decimal place
   function formatCgpa(value) {
     const num = Number(value);
-    if (isNaN(num)) return "0.0";
+    if (!Number.isFinite(num)) return "0.0";
     return num.toFixed(1);
   }
 
