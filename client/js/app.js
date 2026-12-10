@@ -209,7 +209,7 @@
   function showPlacementResults(drives, message) {
     if (!drives.length) {
       drives = Data.getSavedPlacements();
-      if (drives.length) message = "Saved Gemini suggestions · 10 Dec 2026 · Check availability with the employer.";
+      if (drives.length) message = "Check current openings and availability with the employer.";
     }
     state.data.companies = drives;
     const badge = Utils.byId("drive-source");

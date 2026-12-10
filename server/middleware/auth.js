@@ -5,13 +5,19 @@ const TOKEN_EXPIRY = '7d';
 
 // Generate a JWT token for the user
 function generateToken(user) {
+  console.log("generateToken function called");
   const payload = {
     id: user._id ? user._id.toString() : user.id,
     email: user.email,
     role: user.role || 'student',
     name: user.name
   };
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
+  const token = jwt.sign(payload, JWT_SECRET, {
+    expiresIn: TOKEN_EXPIRY
+  });
+  console.log("Generated JWT Token:", token);
+
+  return token;
 }
 
 // Extract bearer token from headers or query string
@@ -30,6 +36,7 @@ function extractToken(req) {
   if (req.query && req.query.token) {
     return req.query.token;
   }
+  
   return null;
 }
 

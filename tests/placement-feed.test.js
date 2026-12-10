@@ -32,7 +32,7 @@ test('dashboard shows dated suggestions during outages, prefers API results and 
     return app.fetchLiveOpportunities();
   }
   assert.equal((await visit()).length, 6);
-  assert.match(source.textContent, /Saved Gemini suggestions.*10 Dec 2026/);
+  assert.match(source.textContent, /Check current openings and availability with the employer\./);
   assert.match(cards.innerHTML, /jobs\.aon\.com\/jobs\/113134/);
   offline = false;
   drives = [{ companyName: 'From API', role: 'Developer' }];
