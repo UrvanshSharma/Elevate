@@ -1,4 +1,5 @@
 const express = require('express');
+const { createPlacementFeed } = require('../placement-feed');
 const { optionalAuth } = require('../middleware/auth');
 const { getApiKey, getAccountApiKey, generateJson } = require('../gemini');
 
@@ -106,18 +107,28 @@ async function searchOnce(key, previous, now) {
   }
 }
 
-function createDriveRouter(store) {
+function createDriveRouter(store, employerStore) {
   const router = express.Router();
+  const getEmployers = createPlacementFeed({ store: employerStore });
   const getSearch = dailySearch(store, searchOnce);
   router.get('/drives/live', optionalAuth, async (req, res) => {
+    const employers = await getEmployers();
+    res.set('Cache-Control', 'no-store');
+    const postings = employers.drives.slice(0, 10);
+    if (postings.length >= 7) return res.json({ status: 'ok', source: 'employers', drives: postings });
     const key = req.user ? await getAccountApiKey(req.user.id) : getApiKey();
     const search = await getSearch(key);
-    const drives = activeListings(search, Date.now());
+    const suggested = activeListings(search, Date.now());
+    const urls = new Set(postings.map(job => job.applyUrl));
+    const titles = new Set(postings.map(job => (job.companyName + '|' + job.role).toLowerCase()));
+    const extras = suggested.filter(job => !urls.has(job.applyUrl) && !titles.has((job.companyName + '|' + job.role).toLowerCase()));
+    const drives = [...postings, ...extras].slice(0, 10);
+    const source = postings.length ? (drives.length > postings.length ? 'mixed' : 'employers') : 'gemini';
     const warning = search?.warning || (!search?.result ? 'Placement search is temporarily unavailable.' : '');
     const unavailable = Boolean(warning && !drives.length);
-    res.set('Cache-Control', 'no-store').status(unavailable ? 503 : 200).json({
-      status: unavailable ? 'unavailable' : 'ok', source: 'gemini', drives,
-      ...(warning && { searchWarning: warning })
+    res.status(unavailable ? 503 : 200).json({
+      status: unavailable ? 'unavailable' : 'ok', source, drives,
+      ...(warning && !postings.length && { searchWarning: warning })
     });
   });
   return router;

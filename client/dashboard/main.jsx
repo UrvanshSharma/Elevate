@@ -63,6 +63,9 @@ function Dashboard() {
   const [profile, setProfile] = useState(() => window.ElevateAuth.getCurrentUser());
   const [profileVersion, setProfileVersion] = useState(0);
   const [draft, setDraft] = useState(null);
+  useEffect(() => {
+    if (pageId === 'placements') window.ElevateApp?.fetchLiveOpportunities();
+  }, [pageId]);
   useLayoutEffect(() => {
     const update = () => setCompact(compactScreen.matches);
     compactScreen.addEventListener('change', update);

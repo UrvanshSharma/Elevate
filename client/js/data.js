@@ -151,16 +151,27 @@
     }
   ];
 
+  // Deadlines are calendar dates in India. Some mobile browsers reject the
+  // display label if it is passed to Date.parse with a timezone suffix.
+  function placementDeadline(label) {
+    const match = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{4})$/.exec(label);
+    if (!match) return NaN;
+    const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(match[1]);
+    if (month < 0) return NaN;
+    return Date.UTC(Number(match[3]), month, Number(match[2]), 18, 29, 59, 999);
+  }
+
   function getSavedPlacements(now = Date.now()) {
     // Keep undated suggestions through the evaluation day. Use the listed deadline otherwise.
-    return savedPlacementSuggestions.filter(job => {
+    return savedPlacementSuggestions.map(job => {
       const end = job.deadline === "Not Disclosed" ? "Dec 11, 2026" : job.deadline;
-      return now <= Date.parse(end + " 23:59:59.999 GMT+0530");
-    });
+      return { ...job, expiresAt: placementDeadline(end) };
+    }).filter(job => now <= job.expiresAt);
   }
 
   const ElevateData = Object.freeze({
     getSavedPlacements,
+    placementDeadline,
     STORAGE_KEYS: STORAGE_KEYS,
     DEFAULT_SKILLS: DEFAULT_SKILLS,
     DEFAULT_USERS: DEFAULT_USERS,

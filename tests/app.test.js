@@ -317,7 +317,10 @@ describe("Node.js & Express.js Server Integrity", () => {
     assert.equal(res.status, 404);
   });
 
-  it("reports an unavailable placement feed when there is no saved result or key", async () => {
+  it("reports an unavailable placement feed when boards are offline and no Gemini results exist", async t => {
+    const original = fetch;
+    t.mock.method(globalThis, 'fetch', (url, options) => String(url).startsWith(base)
+      ? original(url, options) : Promise.resolve(new Response('', { status: 503 })));
     const res = await fetch(base + "/api/drives/live");
     assert.equal(res.status, 503);
     const data = await res.json();

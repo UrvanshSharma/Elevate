@@ -7,7 +7,7 @@ const { createInterviewFeed } = require('./interview-feed');
 const { createDriveRouter } = require('./routes/drives');
 const { localSearchStore } = require('./storage/placement-search');
 
-function createApp(library = createLibrary(diskStore(path.join(ROOT, '.study-library'))), searchStore = localSearchStore()) {
+function createApp(library = createLibrary(diskStore(path.join(ROOT, '.study-library'))), searchStore = localSearchStore(), employerStore = localSearchStore()) {
   const app = express();
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -29,7 +29,7 @@ function createApp(library = createLibrary(diskStore(path.join(ROOT, '.study-lib
     const feed = await getInterviews();
     res.set('Cache-Control', 'no-store').status(feed.lastSuccess ? 200 : 503).json(feed);
   });
-  app.use('/api', require('./routes/accounts'), require('./routes/resumes'), createDriveRouter(searchStore));
+  app.use('/api', require('./routes/accounts'), require('./routes/resumes'), createDriveRouter(searchStore, employerStore));
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Choose a résumé smaller than 10 MB.' });

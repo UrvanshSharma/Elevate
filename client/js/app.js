@@ -112,7 +112,7 @@
 
       let applyButtonHtml = "";
       if (typeof c.applyUrl === "string" && /^https:\/\//i.test(c.applyUrl)) {
-        applyButtonHtml = `<a href="${Utils.escapeHtml(c.applyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary d-inline-flex align-items-center gap-1" title="View the employer’s careers or application page">Visit careers page ↗</a>`;
+        applyButtonHtml = `<a href="${Utils.escapeHtml(c.applyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm fw-bold rounded-pill text-white border-secondary d-inline-flex align-items-center gap-1" title="View the employer’s careers or application page">${c.status === "Employer listing" ? "View job posting" : "Visit careers page"} ↗</a>`;
       }
 
       htmlContent += `
@@ -139,6 +139,7 @@
               <span>${Utils.escapeHtml(salaryText)}</span>
             </div>
             ` : ''}
+            ${c.deadline && c.deadline !== "Not Disclosed" ? `<p class="workspace-muted mb-2">Apply by ${Utils.escapeHtml(c.deadline)}</p>` : ""}
             <div class="drive-more-hint d-flex align-items-center gap-2">
               <span class="hint-dot"></span>
               <span>Details &amp; application &darr;</span>
@@ -205,11 +206,25 @@
 
   let driveSession;
   let driveRequest = 0;
+  let driveTimer;
 
   function showPlacementResults(drives, message) {
     if (!drives.length) {
-      drives = Data.getSavedPlacements();
+      drives = Data.getSavedPlacements?.() || [];
       if (drives.length) message = "Check current openings and availability with the employer.";
+    }
+    if (typeof window !== "undefined") {
+      window.clearTimeout(driveTimer);
+      const now = Date.now();
+      let nextCheck = now + 86400000;
+      for (const job of drives) {
+        const cutoff = job.expiresAt ?? Data.placementDeadline?.(job.deadline);
+        if (Number.isFinite(cutoff) && cutoff >= now) nextCheck = Math.min(nextCheck, cutoff + 1);
+      }
+      driveTimer = window.setTimeout(() => {
+        driveSession = undefined;
+        if (window.location.pathname.startsWith("/dashboard")) fetchLiveOpportunities();
+      }, nextCheck - now);
     }
     state.data.companies = drives;
     const badge = Utils.byId("drive-source");
@@ -230,9 +245,9 @@
       if (request !== driveRequest || token !== Auth.getToken()) return;
       if (!response.ok && !payload.searchWarning) throw new Error("Drive feed unavailable");
       if (!Array.isArray(payload.drives)) throw new Error("Invalid drive feed");
-      const drives = payload.source === "gemini" ? payload.drives : [];
-      showPlacementResults(drives, payload.searchWarning || (drives.length
-        ? "Gemini career suggestions · Check current openings on the employer’s careers page." : "No jobs found."));
+      const drives = payload.drives;
+      const labels = { employers: "Employer postings", mixed: "Employer postings and Gemini suggestions", gemini: "Gemini career suggestions" };
+      showPlacementResults(drives, payload.searchWarning || (drives.length ? labels[payload.source] : "No jobs found."));
     } catch {
       if (request !== driveRequest || token !== Auth.getToken()) return;
       driveSession = undefined;

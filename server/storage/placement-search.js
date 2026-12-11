@@ -2,10 +2,9 @@ const fs = require('node:fs/promises');
 const mongoose = require('mongoose');
 
 const DAY = 24 * 60 * 60 * 1000;
-const feedId = 'india-2026';
 
 // Production instances share the same reservation, including across deploys.
-function mongoSearchStore() {
+function mongoSearchStore(feedId = 'india-2026') {
   const collection = mongoose.connection.collection('placementSearches');
   return {
     read: () => collection.findOne({ _id: feedId }),
@@ -54,19 +53,19 @@ function localSearchStore(filename) {
 
 function dailySearch(store, search, now = Date.now) {
   let pending;
-  async function run(key) {
+  async function run(key, canRefresh) {
     const time = now();
     const saved = await store.read();
     if (saved?.nextCheck > time) return saved;
-    if (!key) return saved ? { ...saved, warning: 'Placement search is temporarily unavailable.' } : null;
+    if (!canRefresh) return saved ? { ...saved, warning: 'Placement search is temporarily unavailable.' } : null;
     if (!await store.reserve(time)) return store.read();
     const outcome = await search(key, saved, time);
     await store.save(time, outcome);
     return outcome;
   }
-  return key => {
-    if (!key) return pending || run(key);
-    pending ??= run(key).finally(() => { pending = null; });
+  return (key, canRefresh = Boolean(key)) => {
+    if (!canRefresh) return pending || run(key, false);
+    pending ??= run(key, true).finally(() => { pending = null; });
     return pending;
   };
 }

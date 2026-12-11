@@ -14,7 +14,8 @@ async function start() {
   const library = createLibrary(store);
   const port = process.env.PORT || 3000;
   const searchStore = connection ? mongoSearchStore() : localSearchStore(path.join(ROOT, '.placement-search.json'));
-  const server = createApp(library, searchStore).listen(port, () => {
+  const employerStore = connection ? mongoSearchStore('employers-india-2026') : localSearchStore(path.join(ROOT, '.placement-search.json.employers'));
+  const server = createApp(library, searchStore, employerStore).listen(port, () => {
     const stopRefresh = library.start();
     server.once('close', stopRefresh);
     console.log('Elevate is running at http://localhost:' + port);

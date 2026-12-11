@@ -19,6 +19,9 @@ test('dashboard shows dated suggestions during outages, prefers API results and 
   });
   let now = Date.parse('2026-12-11T23:59:59.999+05:30');
   t.mock.method(Date, 'now', () => now);
+  // Exercise a browser that only accepts ISO dates, including during an outage.
+  const parse = Date.parse;
+  t.mock.method(Date, 'parse', value => /^\d{4}-/.test(value) ? parse(value) : NaN);
   let session = 0;
   t.mock.method(auth, 'getToken', () => String(session));
   let drives = [];
@@ -76,13 +79,15 @@ test('employer refreshes run daily, remove closed jobs and expire old results on
   let calls = 0;
   let failStripe = false;
   let closed = false;
-  const getDrives = createPlacementFeed({ now: () => time, fetchJobs: async url => {
+  const sources = ['first', 'second', 'stripe'].map(board => ['Lever', board, board]);
+  const getDrives = createPlacementFeed({ sources, now: () => time, fetchJobs: async url => {
     calls++;
-    if (failStripe && url.includes('/stripe/')) return new Response('', { status: 503 });
-    const job = { title: 'Software Engineering Intern', location: { name: 'Bengaluru' }, absolute_url: 'https://example.com/jobs/' + calls };
-    const jobs = closed ? [] : [job, { ...job, title: 'Senior Software Engineer I' },
-      { ...job, location: { name: 'Indiana' } }, { ...job, absolute_url: 'javascript:void(0)' }];
-    return Response.json({ jobs });
+    if (failStripe && url.includes('/stripe?')) return new Response('', { status: 503 });
+    const job = { text: 'Software Engineering Intern', categories: { location: 'Bengaluru' }, applyUrl: 'https://example.com/jobs/' + calls };
+    const jobs = closed ? [] : [job, { ...job, text: 'Senior Software Engineer I' },
+      { ...job, categories: { location: 'Indiana' } }, { ...job, applyUrl: 'javascript:void(0)' },
+      { ...job, applyUrl: 'https://example.com/2027', description: '<p>Final year (graduating 2027) B.Tech students only</p>' }];
+    return Response.json(jobs);
   } });
   const [a, b] = await Promise.all([getDrives(), getDrives()]);
   assert.deepEqual(a, b);
@@ -117,6 +122,7 @@ test('Gemini search extracts JSON wrapped in prose and falls back across models'
   const realFetch = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const target = String(url);
+    if (target.startsWith('https://boards-api.greenhouse.io') || target.startsWith('https://api.lever.co')) return new Response('', { status: 503 });
     if (!target.startsWith('https://generativelanguage.googleapis.com/')) return realFetch(url, options);
     const body = JSON.parse(options.body);
     assert.equal(body.tools, undefined);
@@ -188,6 +194,7 @@ test('daily Gemini-only feed retains individual deadlines and expires jobs at mi
   const original = fetch;
   t.mock.method(globalThis, 'fetch', (url, options) => {
     if (String(url).startsWith('http://127.0.0.1:')) return original(url, options);
+    if (['boards-api.greenhouse.io', 'api.lever.co'].includes(new URL(url).hostname)) return new Response('', { status: 503 });
     if (new URL(url).hostname !== 'generativelanguage.googleapis.com') {
       unexpected.push(String(url));
       throw Error('Unexpected external request');
@@ -224,4 +231,24 @@ test('daily Gemini-only feed retains individual deadlines and expires jobs at mi
   assert.deepEqual(await read(), { status: 'ok', source: 'gemini', drives: [] });
   assert.equal(calls, 3);
   assert.deepEqual(unexpected, []);
+});
+
+test('an employer cutoff survives a board outage and expires within the cached day', async () => {
+  const store = localSearchStore();
+  const first = Date.parse('2026-12-10T12:00:00+05:30');
+  let time = first;
+  let online = true;
+  const start = () => createPlacementFeed({ store, now: () => time, sources: [['Lever', 'example', 'Example']],
+    fetchJobs: async () => {
+      if (!online) throw Error('offline');
+      return Response.json([{ text: 'Software Engineer I', categories: { location: 'Pune' },
+        applyUrl: 'https://example.org/apply/1', description: '<p>Application deadline: Dec 11, 2026</p>' }]);
+    }
+  });
+  assert.equal((await start()()).drives[0].deadline, 'Dec 11, 2026');
+  online = false;
+  time += DAY;
+  assert.equal((await start()()).drives.length, 1);
+  time = Date.parse('2026-12-12T00:00:00+05:30');
+  assert.deepEqual((await start()()).drives, []);
 });
